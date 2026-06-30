@@ -1,0 +1,40 @@
+from pydantic import BaseModel
+from typing import List, Optional
+
+class ParameterModel(BaseModel):
+    par_max_e:  Optional[int]
+    u_max: float
+    u_min: float
+    u_mean: float
+    elec_coef: float
+    WtoMW: float
+    pow_fac_e: float
+    mu_e: float
+    cop: float
+    par_max_dh:  Optional[int]
+    p_max: float
+    p_min: float
+    p_inj: float
+    p_ret: float
+    bar_to_Pa: float
+    T_max: float
+    T_ret: float
+    T_ext: float
+    pow_fac_dh: float
+    mu_dh: float
+    rho: float
+    c_p: float
+    zeta: float
+    g: float
+    costs_cable: float
+    costs_cable_hc: float
+    costs_pipe: float
+    costs_pipe_hc: float
+    costs_elec: float
+    costs_heat: float
+    costs_trafo: float
+    costs_pump: float
+    costs_hp: float
+    costs_dh: float
+    beta_a: float
+    delta: float

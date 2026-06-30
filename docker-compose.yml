@@ -1,0 +1,67 @@
+services:
+  frontend:
+    container_name: sgc-energy-frontend
+    image: sgc-energy-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: dev.Dockerfile
+    depends_on:
+      - backend
+      - optimization
+    ports:
+      - "3000:3000"
+    volumes:
+      # this maps the path before the colon (host) to that after (inside the container)
+      - ./frontend/vite-app:/vite-app
+      # Careful, here we just name the volume, since the first part isn't a valid path on the host, so no mapping.
+      - node_modules:/vite-app/node_modules
+    environment:
+      # File watching (reliable HMR in Docker)
+      - CHOKIDAR_USEPOLLING=true # Used by Vite and many libs to poll the filesystem instead of relying on inotify/fsevents
+      - WATCHPACK_POLLING=true # Some dependencies (like Webpack or libraries using watchpack) use this on top
+
+      # all of these need to have VITE_ in front, so it's exposed to the client bundle (no secrets obviously)
+      # Dev server host/port (Vite config reads these)
+      - VITE_DEV_HOST=0.0.0.0
+      - VITE_DEV_PORT=3000
+
+      # API URLs for the other containers
+      - VITE_BACKEND_API_URL=sgc-energy-backend:5001
+      - VITE_OPTIMIZATION_API_URL=sgc-energy-optimization:6000
+
+  backend:
+    platform: linux/amd64
+    container_name: sgc-energy-backend
+    image: sgc-energy-backend:latest
+    build: 
+      context: ./backend
+      dockerfile: dev.Dockerfile
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./backend:/usr/src # mount the whole backend directory, so it's not just the app but incl. the data directories
+    environment:
+      - DEV_MODE=true # Enable development mode with hot reloading in the entrypoint.sh
+      - ROOT_PATH=/api/backend # used for the redirect to work with the proxy
+
+  optimization:
+    container_name: sgc-energy-optimization
+    image: sgc-energy-optimization:latest
+    platform: linux/amd64
+    build:
+      context: ./opt
+      dockerfile: dev.Dockerfile
+    depends_on:
+      - backend
+    ports:
+      - "6000:6000"
+    volumes:
+      - ./opt:/usr/src
+    environment:
+      - DEV_MODE=true # Enable development mode with hot reloading in the entrypoint.sh
+      - ROOT_PATH=/api/opt # used for the redirect to work with the proxy
+      - BACKEND_API_URL=sgc-energy-backend:5001 # for communication to the back end
+
+volumes:
+  node_modules:
+  # the name shown in docker desktop will have the projects' name prepended to it

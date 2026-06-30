@@ -1,0 +1,6 @@
+PRINT_RESET = "\033[0m"
+PRINT_BOLD  = "\033[1m"
+PRINT_ERR   = "\033[31m"
+PRINT_WARN   = "\033[33m"
+PRINT_SUCC   = "\033[32m"
+PRINT_INFO   = "\033[36m"

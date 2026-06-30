@@ -1,0 +1,185 @@
+.lp-page-wrapper {
+    background: #f5f5f5;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+
+.lp-wrapper {
+    --page-max-width: 1000px;
+    --side-padding: 1.5rem;
+
+    max-width: var(--page-max-width);
+    margin-left: auto;
+    margin-right: auto;
+    padding-bottom: 2rem;
+    padding-left: var(--side-padding);
+    padding-right: var(--side-padding);
+    width: 100%;
+    flex: 1;
+
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.08);
+}
+
+.lp-inner {
+    padding-top: 2rem;
+}
+
+
+/* ── Hero ── */
+
+.lp-hero {
+    padding-left: 1.25rem;
+    border-left: 3px solid #C25964;
+}
+
+.lp-eyebrow {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #C25964;
+    margin: 0 0 0.85rem;
+}
+
+.lp-headline {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.75rem, 3.5vw, 2.6rem);
+    font-weight: 400;
+    line-height: 1.2;
+    color: #1A1A1A;
+    margin: 0 0 1rem;
+    letter-spacing: -0.01em;
+}
+
+.lp-line {
+    font-size: 1rem;
+    line-height: 1.65;
+    color: #6B7280;
+    margin: 0;
+}
+
+.lp-highlight {
+    color: #C25964;
+    font-weight: 600;
+}
+
+.lp-subline {
+    font-size: 1rem;
+    line-height: 1.65;
+    color: #6B7280;
+    margin: 0;
+}
+
+
+/* ── Feature columns ── */
+
+.lp-feature-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 1.5rem;
+}
+
+.lp-feature-column {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+}
+
+@media (max-width: 560px) {
+    .lp-feature-columns { grid-template-columns: 1fr; }
+}
+
+.lp-feature {
+    background: #FFFFFF;
+    border: 1px solid #E4E2DE;
+    border-radius: 8px;
+    padding: 1.5rem 1.5rem 1.75rem;
+}
+
+.lp-feature-label {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #C25964;
+    background: rgba(194, 89, 100, 0.08);
+    border-radius: 4px;
+    padding: 0.2em 0.55em;
+    margin-bottom: 0.85rem;
+}
+
+.lp-feature p {
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: #4B5563;
+    margin: 0;
+}
+
+
+
+.lp-img-placeholder {
+    margin: 0;
+}
+
+.lp-img-box {
+    background: #ECEAE6;
+    border: 1px dashed #C8C5BE;
+    border-radius: 8px;
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-start;
+    padding: 0.75rem 1rem;
+    /* swap out background-image here when you have real screenshots */
+    background-size: cover;
+    background-position: center;
+}
+
+.lp-img-caption {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    background: rgba(255,255,255,0.75);
+    border-radius: 3px;
+    padding: 0.2em 0.5em;
+}
+
+
+/* ── CTA ── */
+
+.lp-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #E4E2DE;
+}
+
+.lp-cta-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #9CA3AF;
+    margin: 0;
+}
+
+.lp-cta-buttons {
+    display: flex;
+    gap: 0.875rem;
+    flex-wrap: wrap;
+}
+
+/* keep antd buttons at a consistent size — type="primary" already sets the blue */
+.lp-btn.ant-btn-lg {
+    min-width: 180px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
