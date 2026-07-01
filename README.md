@@ -2,6 +2,10 @@
 
 ## District Energy Planning
 
+This website is being developed as part of the [Smart Green City project Energieplanung im Quartier](https://smart-green-city-konstanz.de/Energieplanung). The development is led by the Numerical Optimization and Data Analysis & Visualization research groups at the University of Konstanz, in collaboration with Stadtwerke Konstanz and the City of Konstanz. The project is funded through the Model Projects Smart Cities programme of the Federal Ministry for Housing, Urban Development and Building.
+
+This demonstrator is still in a early prototype phase and will be updated in the future, there are no guarantees to correctness or final working pipelines at this stage.
+
 ## Documentation Navigation
 
 - [Frontend](frontend)
@@ -14,11 +18,10 @@ This release does not yet include a working dataset or a complete data-loading p
 (frontend, backend, opt) will build and start successfully, but the backend and opt containers currently start
 with no data loaded, and the frontend will display placeholder content.
 
-This is expected behavior at this stage of the project, not a bug. Some of the data required to run a full
+This is expected behavior as some of the data required to run a full
 end-to-end demonstration comes from internal institutional sources that cannot be published alongside this
 repository. Where possible, references to publicly available data sources are kept in file and variable names
-to make it easier to assemble a compatible dataset yourself; see the [raw data README](backend/mount-data/raw_data/README.md) for what is currently
-documented.
+to make it easier to assemble a compatible dataset yourself.
 
 A minimal working example with a runnable dataset is planned for a future release.
 
@@ -96,7 +99,7 @@ This project uses third-party open source libraries, including but not limited t
 - FastAPI (MIT License)
 - numpy, pandas (BSD License)
 - SciPy (BSD License)
-- SCIP (Apache 2.0 License) — see [opt](opt) for details
+- SCIP (Apache 2.0 License) 
 
 
 All third-party libraries remain under their respective licenses.
@@ -111,7 +114,7 @@ Docker Compose Version: v2.40.3-desktop.1
 Docker Desktop Version: 4.79.0
 
 Frontend Docker image: node:25-bookworm-slim  
-Backend Docker image: python:3.12.7-slim-bookworm
+Backend Docker image: python:3.12.7-slim-bookworm  
 Opt Docker image: python:3.12.7-bookworm
 
 OS Name: Microsoft Windows 11  
