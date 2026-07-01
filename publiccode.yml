@@ -1,0 +1,124 @@
+publiccodeYmlVersion: "0.4"    # Version des publiccode.yml-Formats 
+name: "Energieplanung im Quartier"    # Name ihres Projekts
+url: "https://github.com/dbvis-ukon/SGC-Energy"    # URL zu Ihrem Projekt (es muss sich um eine URL zu einem Projekt, nicht zu einer Gruppe handeln)
+#landingURL: "https://IHR-PROJEKT.de"    # URL zu der Webseite ihrer Software
+softwareVersion: "0.0.1"    # Version ihrer Software
+releaseDate: "2026-07-01"    # Veröffentlichungsdatum ihrer Software
+#platforms:    # Unterstützte Plattformen. Mögliche Angaben: web, windows, mac, linux, ios, android
+#  - linux
+#  - windows
+#  - mac
+#usedBy:    # Prominente Nutzung Ihrer Software / Wer nutzt Ihre Sotware bereits?
+#  - Zendis
+categories:    # Kategorien, die Ihre Software beschreiben 
+  - energy-planning
+developmentStatus: development    # Entwicklungsstatus (Mögliche Angaben: concept, development, beta, stable, obsolete)
+softwareType: "standalone/web"    # Typ (Mögliche Angaben: standalone/backend, standalone/desktop, standalone/iot, 
+                                      # standalone/mobile, standalone/web, standalone/other, addon, library, configurationFiles)
+localisation:
+  localisationReady: true
+  availableLanguages:    # Unterstützte Sprachen (gemäß IETF BCP 47 language tag)
+    - de
+    - en
+intendedAudience:
+    countries: # Länder (https://de.wikipedia.org/wiki/ISO-3166-1-Kodierliste), die der Zielgruppe entsprechen. In Kleinbuchstaben!
+        - "de"
+    scope: # Themenbereiche, die am ehsten denen Ihrer Software entsprechen. Die unterstützten Einträge finden sich unter https://yml.publiccode.tools/scope-list.html#scope-list. Es sind keine eigenen Einträge möglich
+        - "local-authorities"
+        - "environment"
+description:
+  de:
+    genericName: "Szenarieneditor zur Energieplanung"    # Funktion ihre Projekts (max. 35 Zeichen, z.B. "Texteditor", "Textverarbeitung", "Webbrowser", "Chat")
+    shortDescription: >    # Kurze Beschreibung AUF DEUTSCH (Maximal 150 Zeichen)
+      Der Szenarieneditor zeigt, wie sich verschiedene Energieversorgungskonzepte auf ein Quartier auswirken.
+    longDescription: >    # Ausführliche Beschreibung AUF DEUTSCH (zwischen 500 und 10000 Zeichen)
+      Der Szenarieneditor wird im Rahmen des Smart Green City Projekts Energieplanung im Quartier entwickelt. Die Entwicklung 
+      erfolgt unter der Leitung der Arbeitsgruppen Numerische Optimierung sowie Datenanalyse und Visualisierung an der 
+      Universität Konstanz in Zusammenarbeit mit den Stadtwerken Konstanz und der Stadt Konstanz. Gefördert wird das Projekt
+      über das Programm Modellprojekte Smart Cities des Bundesministeriums für Wohnen, Stadtentwicklung und Bauwesen.
+
+      Der Szenarieneditor kann eine Grundlage für die kommunale Energieplanung bilden. Die Software soll zeigen, 
+      wie private und öffentliche Finanzmittel in diesem Bereich effizient eingesetzt werden können. Der Szenarieneditor
+      konzentriert sich nicht nur auf den Umbau des Energienetzes, sondern kann auch den Grad der benötigten Sanierung 
+      von Gebäuden vorschlagen. Der Fokus liegt aber auf der benötigten Energieinfrastruktur und weniger auf der Energieerzeugung. 
+      Parameter wie einzelne Energieverbräuche sollen auf der grafischen Oberfläche einfach angepasst werden können. 
+      Unter anderem soll die Software dabei unterstützen, folgende Fragen zu beantworten:
+      - Wie lassen sich Wärmepumpen integrieren?
+      - Wo muss das Stromnetz angepasst werden?
+      - Wann lohnt sich ein Wärmenetz?
+      - Welche Sanierungspotentiale sind vorhanden?
+      - Wen kostet das wie viel?
+      Außerdem lässt sich mit Hilfe eines interaktiven Sanierungsrechners herausfinden können, welche Sanierungsmaßnahmen 
+      sich für einzelne Gebäude am schnellsten auszahlen.
+      
+      Diese Version enthält noch keinen funktionsfähigen Datensatz und keine vollständige Pipeline zum Laden der Daten. 
+      Alle drei Teile (Frontend, Backend, Opt) lassen sich zwar erfolgreich erstellen und starten, doch die 
+      Backend- und Opt-Container starten derzeit ohne geladene Daten, und das Frontend zeigt Platzhalterinhalte an.
+      Dies ist ein erwartetes Verhalten, da ein Teil der Daten, die für die Ausführung einer vollständigen
+      End-to-End-Demonstration erforderlich sind, aus internen institutionellen Quellen stammt, die nicht zusammen mit diesem
+      Repository veröffentlicht werden können. Soweit möglich, werden Verweise auf öffentlich zugängliche Datenquellen in 
+      Datei- und Variablennamen beibehalten, um zu erleichtern, selbst einen kompatiblen Datensatz zusammenzustellen.
+      Ein minimales Funktionsbeispiel mit einem lauffähigen Datensatz ist für eine zukünftige Version geplant.
+      
+
+    # features:    # Auflistung der Features ihrer Software
+    #   - Das erste Feature 
+    #   - Ein anderes zweites Feature
+    # screenshots:    # Screenshots zu ihrem Projekt 
+    #   - .opencode/screenshots/sshot1.jpg
+    #   - .opencode/screenshots/sshot2.jpg
+    #   - .opencode/screenshots/sshot3.jpg
+  en:
+    genericName: "Szenario editor for energy planning"    # Funktion ihre Projekts (max. 35 Zeichen, z.B. "Texteditor", "Textverarbeitung", "Webbrowser", "Chat")
+    shortDescription: >    # Kurze Beschreibung AUF ENGLISCH (Maximal 150 Zeichen)
+      The scenario editor shows how different energy supply concepts affect an urban district.
+    longDescription: >    # Ausführliche Beschreibung AUF ENGLISCH (zwischen 500 und 10000 Zeichen)
+      This website is being developed as part of the Smart Green City project Energieplanung im Quartier. 
+      The development is led by the Numerical Optimization and Data Analysis & Visualization research groups at the 
+      University of Konstanz, in collaboration with Stadtwerke Konstanz and the City of Konstanz. The project is funded 
+      through the Model Projects Smart Cities programme of the Federal Ministry for Housing, Urban Development and Building.
+      
+      The scenario editor can serve as the foundation for municipal energy planning. The software is designed to show 
+      how private and public funds can be used efficiently in this area. The scenario editor
+      focuses not only on the retrofitting of the energy grid but can also suggest the extent of renovation 
+      needed for buildings. However, the focus is on the necessary energy infrastructure rather than on energy generation. 
+      Parameters such as individual energy consumption levels should be easy to adjust on the graphical user interface. 
+      Among other things, the software is designed to help answer the following questions:
+      - How can heat pumps be integrated?
+      - Where does the power grid need to be adapted?
+      - When is a district heating network worthwhile?
+      - What renovation potential exists?
+      - Who will bear the costs, and how much will it cost?
+      In addition, an interactive renovation calculator can be used to determine which renovation measures 
+      will pay off the fastest for individual buildings.
+      
+      This release does not yet include a working dataset or a complete data-loading pipeline. All three services
+      (frontend, backend, opt) will build and start successfully, but the backend and opt containers currently start
+      with no data loaded, and the frontend will display placeholder content.
+      This is expected behavior as some of the data required to run a full
+      end-to-end demonstration comes from internal institutional sources that cannot be published alongside this
+      repository. Where possible, references to publicly available data sources are kept in file and variable names
+      to make it easier to assemble a compatible dataset yourself.
+      A minimal working example with a runnable dataset is planned for a future release.
+
+    # features:    # Auflistung der Features ihrer Software
+    #   - First feature
+    #   - A second different feature
+    # screenshots:    # Screenshots zu ihrem Projekt 
+    #   - .opencode/screenshots/sshot1-en.jpg
+    #   - .opencode/screenshots/sshot2.jpg
+    #   - .opencode/screenshots/sshot3-en.jpg
+legal:
+  license: MIT    # Die Open-Source-Lizenz ihrer Software 
+maintenance:
+  type: "none"    # Art der Betreuung der Software (Mögliche Angaben: internal, contract, community, none)
+  contacts:    # Auflistung von Kontakten, welche ihre Software betreuen
+    - name: "Alexander Frings"
+      email: "frings@dbvis.inf.uni-konstanz.de"
+    - name: "Carl Eggen"
+      email: "carl.eggen@uni-konstanz.de"
+  # contractors:    # Vertragspartner:innen
+  #   - name: ZenDis
+  #     email: "hallo@zendis.de"
+  #     website: "zendis.de"
+  #     until: "2023-01-01"
