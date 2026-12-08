@@ -129,5 +129,20 @@ dmypy.json
 # Custom parts for the deployment
 
 # local cache
-/cache/*.meta.cache
+/cache/*
 
+# But keep the directory itself (so it exists in the repo) and a small README for documentation
+!cache/README.md
+
+# local debug output (solver dumps, debug plots, model exports)
+/debug_output/
+
+# local debug scripts
+/debug/
+
+# raw input data
+/raw_data/
+
+# local debug and claude files
+/debug/
+/claude/

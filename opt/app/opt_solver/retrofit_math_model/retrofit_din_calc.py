@@ -3,42 +3,42 @@ import copy
 import warnings
 
 from app.data_models.retrofit_model import *
-from app.opt_solver.retrofit_math_model.parameter_values.default_param_retrofit import get_retrofit_param
-from app.opt_solver.retrofit_math_model.parameter_values.test_houses import get_test_house,get_retrofit_data
+from app.constants.retrofit_defaults import ENVELOPE_MEASURES
 from app.helper.helper_functions import deep_update_dict
+from app.helper.reference_values import reference_values_calc_helper
 
-RETROFIT_MEASURES = {
-    'envl': {
-        'roof': False,
-        'ext_wall': False,
-        'basem_wall': False,
-        'floor': False,
-        'window': False,
-        'roof_window': False,
-        'door': False
-        },
-    'other': {
-        'h_peri': False,
-        'hydr': False,
-        'archi': False,
-        'scaff': False,
-        'cons': False,
-        }
-    }
+# Thermal resistance of one insulation measure, layers filled in order.
+def _insulation_resistance(measure: MeasureType, d: float) -> float:
+    r = measure.r_cladding
+    for layer in measure.layers:
+        d_layer = d if layer.d_max is None else min(d, layer.d_max)
+        r += d_layer / layer.lam
+        d -= d_layer
+    return r
 
 def U_calc_retrofit(hdata:InputHouseData, rdata: RetrofitData) -> RetrofitData:
     house_data = hdata.model_dump()
     retrofit_data = rdata.model_dump()
 
-    for e in retrofit_data["envl"].keys():
-        if retrofit_data["envl"][e]["U"] is not None:
+    for e, el in retrofit_data["envl"].items():
+        if el["spec"]:
+            opening = getattr(ENVELOPE_MEASURES, e)[el["spec"]]
+            el["U"], el["g"] = opening.U, opening.g
             continue
-        if e == "roof":
-            retrofit_data["envl"][e]["U"] = (retrofit_data["envl"][e]["d"]/retrofit_data["envl"][e]["lam"])**-1
-        elif e == "ext_wall" or e == "basem_wall" or e == "floor":
-            R_0 = house_data["envl"][e]["U"]**-1 if house_data["envl"][e]["U"] != 0 else 0
-            retrofit_data["envl"][e]["U"] = (R_0 +
-                                             retrofit_data["envl"][e]["d"]/retrofit_data["envl"][e]["lam"])**-1
+        if not el["insulation"]:
+            continue
+        existing = house_data["envl"][e]
+        if existing["r_0"] is not None:
+            r_0, r_removable = existing["r_0"], existing["r_removable"] or 0
+        elif existing["U"]:
+            # no layer data (test or custom houses): keep the whole existing construction
+            r_0, r_removable = 1 / existing["U"], 0
+        else:
+            continue
+        measures = [(getattr(ENVELOPE_MEASURES, e)[m["spec"]], m["d"]) for m in el["insulation"]]
+        replace = any(measure.replace for measure, _ in measures)
+        r = r_0 + (0 if replace else r_removable) + sum(_insulation_resistance(m, d) for m, d in measures)
+        el["U"] = 1 / r
     return RetrofitData(**retrofit_data)
 
 def define_retrofit_measures(hdata: InputHouseData, rdata: RetrofitData,
@@ -92,32 +92,6 @@ def use_retrofit_data(hdata: InputHouseData, rdata: RetrofitData,
     rdata_U = U_calc_retrofit(hdata, rdata)
     return define_retrofit_measures(hdata, rdata_U, rmdata)
 
-# Calculation of reference values
-def reference_values_calc_helper(data:dict) -> dict:
-    if "A_living" in data.keys() and data["A_living"] is not None:
-        # Variant 2: back-calculate V_e from known living area
-        a_use = 1.2 * data["A_living"]
-        if data["h_room"] < 2.5 or data["h_room"] > 3.0:
-            data["V_e"] = a_use / (1 / data["h_room"] - 0.04)
-        else:
-            data["V_e"] = a_use / 0.32
-        data["A_use"] = a_use
-        data["A_NFA"] = 1.1 * data["A_living"]
-    else:
-        # Variant 1: compute from V_e
-        if data["h_room"] < 2.5 or data["h_room"] > 3.0:
-            data["A_use"] = (1/data["h_room"]- 0.04) * data["V_e"]
-        else:
-            data["A_use"] = 0.32 * data["V_e"]
-        data["A_NFA"] = 1.1/1.2 * data["A_use"]
-        data["A_living"] = data["A_NFA"]/1.1
-
-    if data["n_f"] <= 3:
-        data["V"] = 0.76 * data["V_e"]
-    else:
-        data["V"] = 0.8 * data["V_e"]
-    return data
-
 def reference_values_calc(hdata: InputHouseData) -> HouseDataWithRefVal:
     house_data = hdata.model_dump()
     house_data = reference_values_calc_helper(house_data)
@@ -162,28 +136,19 @@ def f_incl_area(f_incl, A_total, orientation: None | dict  = None) -> float:
 
 
 # Calculation of heat transfer coefficient for transmission
-def H_T_calc(hdata: HouseDataWithElNeed, TB_FX: bool = False ) -> HouseDataWithTransmission:
+def H_T_calc(hdata: HouseDataWithElNeed) -> HouseDataWithTransmission:
     house_data = hdata.model_dump()
-    envl = house_data["envl"].keys()
+    envl = house_data["envl"]
 
-    house_data["H_T"] = sum(
-        f_incl_area(house_data["envl"][e]["f_incl"], house_data["envl"][e]["A"]["total"],orientation = house_data["envl"][e]["A"]["orientation"]) * house_data["envl"][e]["U"]
-        + house_data["envl"][e]["A"]["total"] * house_data["U_TB"]
-        for e in envl)
-    house_data["H_T_TB"] = sum(house_data["envl"][e]["A"]["total"] * house_data["U_TB"] for e in envl)
-    if TB_FX:
-        house_data["H_T_FX"] = sum(
-            (f_incl_area(house_data["envl"][e]["f_incl"],house_data["envl"][e]["A"]["total"],orientation = house_data["envl"][e]["A"]["orientation"]) * house_data["envl"][e]["U"]
-             + house_data["envl"][e]["A"]["total"] * house_data["U_TB"])
-            * house_data["envl"][e]["F_X"] for e in envl)
-    else:
-        house_data["H_T_FX"] = sum(
-            f_incl_area(house_data["envl"][e]["f_incl"], house_data["envl"][e]["A"]["total"],orientation = house_data["envl"][e]["A"]["orientation"])
-            * house_data["envl"][e]["U"] * house_data["envl"][e]["F_X"] for e in envl) + house_data["H_T_TB"]
-    if all(house_data["envl"][e]["F_X_time"] is not None for e in envl):
-        house_data["H_T_FXtime"] = sum(
-            f_incl_area(house_data["envl"][e]["f_incl"],house_data["envl"][e]["A"]["total"],orientation = house_data["envl"][e]["A"]["orientation"])
-            * house_data["envl"][e]["U"] * house_data["envl"][e]["F_X_time"] for e in envl) + house_data["H_T_TB"]
+    H_T_AU = {e: f_incl_area(el["f_incl"], el["A"]["total"], orientation=el["A"]["orientation"]) * el["U"]
+              for e, el in envl.items()}
+
+    house_data["H_T_FX_envl"] = {e: H_T_AU[e] * envl[e]["F_X"] for e in envl}
+    house_data["H_T_TB"] = sum(el["A"]["total"] for el in envl.values()) * house_data["U_TB"]
+    house_data["H_T"] = sum(H_T_AU.values()) + house_data["H_T_TB"]
+    house_data["H_T_FX"] = sum(house_data["H_T_FX_envl"].values()) + house_data["H_T_TB"]
+    if all(el["F_X_time"] is not None for el in envl.values()):
+        house_data["H_T_FXtime"] = sum(H_T_AU[e] * envl[e]["F_X_time"] for e in envl) + house_data["H_T_TB"]
     else:
         house_data["H_T_FXtime"] = house_data["H_T_FX"]
     return HouseDataWithTransmission(**house_data)
@@ -748,10 +713,10 @@ def Q_outg_calc(hdata: HouseDataWithHNeedIter, mparam: MonthsData) -> HouseDataW
     return HouseDataWithOutG(**house_data)
 
 def generated_energy_output_calc(hdata: InputHouseData, rparam: RetrofitParameters, mparam: MonthsData,
-                                 sparam: Months,TB_FX: bool = False) -> HouseDataWithOutG:
+                                 sparam: Months) -> HouseDataWithOutG:
     hdata = reference_values_calc(hdata)
     hdata = Q_el_b_calc(hdata, mparam)
-    hdata = H_T_calc(hdata, TB_FX=TB_FX)
+    hdata = H_T_calc(hdata)
     hdata = H_V_calc(hdata, rparam, mparam)
     hdata = temp_calc(hdata, rparam, mparam)
     hdata = Q_S_calc(hdata, rparam, sparam, mparam)
@@ -777,26 +742,5 @@ def generated_energy_output_calc(hdata: InputHouseData, rparam: RetrofitParamete
     # hdata = Q_I_h_calc(hdata, mparam)
     hdata = Q_outg_calc(hdata, mparam)
     return hdata
-
-
-
-if __name__ == "__main__":
-
-    hdata = get_test_house()
-    rparam,mparam,sparam,_  = get_retrofit_param()
-    TB_FX = False #False for DIN V 18599 2018, True for DIN V 18599 2011
-    rdata = get_retrofit_data()
-    rmdata = RetrofitMeasureSelection(**RETROFIT_MEASURES)
-
-    hdata = use_retrofit_data(hdata, rdata, rmdata)
-    hdata = generated_energy_output_calc(hdata, rparam, mparam, sparam, TB_FX)
-
-    house_data = hdata.model_dump()
-    months = mparam.model_dump()
-    print(house_data["Q_h_b_year_per_sqm"])
-    print(house_data["Q_outg_year_per_sqm"])
-    print(house_data["Q_outg_year"])
-    print("Test")
-    # sum(house_data["Q_h_ce"][m] for m in months["days"].keys())/house_data["A_NFA"]
 
 

@@ -2,56 +2,66 @@
 
 ## District Energy Planning
 
-This website is being developed as part of the [Smart Green City project Energieplanung im Quartier](https://smart-green-city-konstanz.de/Energieplanung). The development is led by the Numerical Optimization and Data Analysis & Visualization research groups at the University of Konstanz, in collaboration with Stadtwerke Konstanz and the City of Konstanz. The project is funded through the Model Projects Smart Cities programme of the Federal Ministry for Housing, Urban Development and Building.
+This website is being developed as part of the
+[Smart Green City project Energieplanung im Quartier](https://smart-green-city-konstanz.de/Energieplanung).
+The development is led by the Numerical Optimization and Data Analysis & Visualization research groups at the
+University of Konstanz, in collaboration with Stadtwerke Konstanz and the City of Konstanz. The project is funded
+through the Model Projects Smart Cities programme of the Federal Ministry for Housing, Urban Development and Building.
 
-This demonstrator is still in a early prototype phase and will be updated in the future, there are no guarantees to correctness or final working pipelines at this stage.
+The scenario editor shows how different energy supply concepts (heat pumps, heating networks, individual solutions)
+and building retrofit levels affect an urban district. The scenarios are shown on an interactive map, and an
+optimization model computes them.
 
-## Documentation Navigation
+This demonstrator is still an early prototype and will be updated. At this stage, there is no guarantee that results
+are correct or that the data pipelines are complete.
 
-- [Frontend](frontend)
-- [Backend](backend)
-- [Opt](opt)
+## Documentation
+
+- [User README](USER_README.md): how to use the tool
+- [Technical README](TECHNICAL_README.md): how the tool is set up and how the database is filled
+- [Raw data README](backend/mount-data/raw_data/README.md): which data sources are expected and how the files are named
+- Services: [Frontend](frontend), [Backend](backend), [Optimization](opt), [Database](database)
+
+Every folder also has its own README describing its sub-folders and files.
 
 ## Data Availability
 
-This release does not yet include a working dataset or a complete data-loading pipeline. All three services
-(frontend, backend, opt) will build and start successfully, but the backend and opt containers currently start
-with no data loaded, and the frontend will display placeholder content.
+This repository contains no data, but all required input data is openly available:
 
-This is expected behavior as some of the data required to run a full
-end-to-end demonstration comes from internal institutional sources that cannot be published alongside this
-repository. Where possible, references to publicly available data sources are kept in file and variable names
-to make it easier to assemble a compatible dataset yourself.
-
-A minimal working example with a runnable dataset is planned for a future release.
-
-
+1. Download the datasets listed in the [raw data README](backend/mount-data/raw_data/README.md) and store each file
+   in its subfolder there.
+2. Start the services (see below). Without data, the database starts with empty tables and the frontend displays
+   placeholder content.
+3. Run the backend pipeline. It processes the raw data, fills the database and writes a seed dump that is loaded
+   automatically on every later start. The steps are described in the
+   [Technical README](TECHNICAL_README.md#filling-the-database).
 
 ## Starting the Project
 
 ### Docker Compose Overview
 
-This project uses [Docker Compose](https://docs.docker.com/compose/) to provide a fully self-contained runtime
-environment. Docker Compose automatically builds and starts all required services, including:
+This project uses [Docker Compose](https://docs.docker.com/compose/) to provide a self-contained runtime environment.
+Docker Compose builds and starts all required services:
 
-- the **frontend** (React application),
+- the **frontend** (React + Vite application),
 - the **backend** (Python + FastAPI service),
-- and the **optimization** (Also Python + FastAPI service),
+- the **optimization** (Python + FastAPI service, using Pyomo and the SCIP solver),
+- the **database** (PostgreSQL),
 
-with the correct configuration and networking between components.
+with the configuration and networking between them already set up.
 
-Using Docker Compose ensures that the demonstrator runs in a consistent and reproducible environment without requiring
-manual installation of Python, Node.js, or other dependencies.
+With Docker Compose, the demonstrator runs in a consistent, reproducible environment, and you do not need to install
+Python, Node.js, PostgreSQL or a solver yourself.
 
 ### Prerequisites
 
-Before starting the project, install Docker Desktop from the official website:
+Install Docker Desktop from the official website:
 
 - https://www.docker.com/products/docker-desktop/
 
-Docker Desktop includes both the Docker engine and Docker Compose.
+Docker Desktop includes both the Docker Engine and Docker Compose.
 
-After installation, ensure Docker is running. You can verify this by opening a terminal and executing:
+After installation, make sure Docker is running. You can check this in a terminal with:
 
 ```bash
 docker --version
@@ -60,62 +70,88 @@ docker compose version
 
 ### Starting the Demonstrator
 
-The entire project can be brought up using:
+Start the whole project from the repository root with:
 
 ```bash
 docker compose up --build
 ```
 
-This will build the frontend, backend and the optimization container and start all services with local networking from the
+This builds the frontend, backend, optimization and database images and starts all services as defined in
 `docker-compose.yml`.
 
-### Accessing the application
+The first build takes noticeably longer than later ones, because the optimization image compiles the SCIP solver from
+source. Later builds reuse the cached layers.
 
-Once successfully built and started the services are available at:
+The source folders are mounted into the containers, so changes to the code reload automatically during development.
 
-* Frontend: [`localhost:3000`](http://localhost:3000).
-* Backend API Docs: [`localhost:3000/api`](http://localhost:3000/api)
+### Accessing the Application
+
+Once the services are built and running, they are available at:
+
+- Frontend: [`localhost:3000`](http://localhost:3000)
+- Backend API docs: [`localhost:3000/api/backend`](http://localhost:3000/api/backend)
+- Optimization API docs: [`localhost:3000/api/opt`](http://localhost:3000/api/opt)
+
+The backend (port `5001`), optimization (port `6000`) and database (port `5432`) are also published directly on
+`localhost` for development.
+
+### Before Running It Publicly
+
+The Docker Compose setup is meant for local use only:
+
+- The database credentials in `docker-compose.yml` are local development defaults. Change them before exposing any
+  service.
+- The imprint and privacy policy pages contain placeholders. Fill in your own details before running the application
+  publicly.
+- No production deployment configuration is included. The `/health` routes of the backend and optimization services
+  can be used as liveness checks for a deployment you build on top.
 
 ## Stopping the Demonstrator
 
-In the terminal which ran the build command, press `Ctrl/Cmd + C` or consult Docker Desktops UI.
+In the terminal running the build command, press `Ctrl/Cmd + C`, or stop the containers in the Docker Desktop UI.
 
-To remove containers and free resources, run:
+To remove the containers and free resources, run:
 
 ```bash
 docker compose down
 ```
 
-(Side Note: this will not fully remove all images and volumes, check the official Docker Documentation for help with
-that)
+This does not remove the built images or the `node_modules` volume. See the official Docker documentation on how to
+remove those. The database keeps no data between starts: every start begins with empty tables, or with a seed dump
+if one is present in `database/mount-data/`.
 
-## Third-party dependencies
+## Third-Party Dependencies
 
-This project uses third-party open source libraries, including but not limited to:
+This project uses third-party open source software, including but not limited to:
 
-- React (MIT License)
-- D3 (BSD License)
-- deck.gl (MIT License)
-- FastAPI (MIT License)
-- numpy, pandas (BSD License)
-- SciPy (BSD License)
-- SCIP (Apache 2.0 License) 
+- React, Ant Design, Tailwind CSS, Vite (MIT License)
+- deck.gl, luma.gl, loaders.gl (MIT License)
+- D3 (ISC License)
+- FastAPI, Pydantic (MIT License)
+- NumPy, pandas, SciPy, GeoPandas, Shapely (BSD License)
+- Pyomo (BSD License)
+- SCIP, PySCIPOpt (Apache 2.0 License)
+- PostgreSQL (PostgreSQL License)
 
-
-All third-party libraries remain under their respective licenses.
-Dependencies are installed via package managers and are not redistributed in this repository.
+All third-party software remains under its respective license. Dependencies are installed by package managers or
+downloaded during the Docker build, and are not redistributed in this repository.
 
 ## Tested Environment
 
-The Demonstrator was last tested with:
+The demonstrator was last tested with:
 
-Docker Engine Version: 29.0.1  
-Docker Compose Version: v2.40.3-desktop.1  
-Docker Desktop Version: 4.79.0
+Docker Engine version: 29.9.3  
+Docker Compose version: v5.7.1  
+Docker Desktop version: 4.100.1
 
 Frontend Docker image: node:25-bookworm-slim  
 Backend Docker image: python:3.12.7-slim-bookworm  
-Opt Docker image: python:3.12.7-bookworm
+Optimization Docker image: python:3.12.7-bookworm  
+Database Docker image: postgres:18-trixie
 
-OS Name: Microsoft Windows 11  
-OS Version: 25H2 (OS Build 26200.7840)
+OS name: Microsoft Windows 11 Pro  
+OS version: 26H2 (OS Build 26300.9974)
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

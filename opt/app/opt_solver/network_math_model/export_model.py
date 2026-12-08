@@ -1,310 +1,251 @@
-from pyomo.core import ConcreteModel
+import os
+
 import pyomo.environ as pyo
+# from pyscipopt import Model as ScipModel  # only needed for solve_mps_with_scip debug/verification, see below
+from pyomo.core import ConcreteModel
+from pyomo.core.expr import ProductExpression
 from pyomo.core.expr.visitor import replace_expressions
-import re
+
+from app.config.base_paths import DEBUG_MODEL_EXPORT_PATH
+from app.data_models.input_grid_model import InputUserNetwork
+from app.opt_solver.network_math_model.solution_logger import _derive_tech_label, _derive_variant
+
+_DEBUG_DIR = str(DEBUG_MODEL_EXPORT_PATH)
 
 
-def eliminate_fixed_vardata(model):
+def _debug_basename(user_input: InputUserNetwork | None,
+                    iteration: int | None = None, phase: int | None = None) -> str:
+    base = f'network_{_derive_tech_label(user_input)}_{_derive_variant(user_input)}'
+    if iteration is not None and phase is not None:
+        base += f'_{iteration}_{phase}'
+    return base
+
+
+# ---------------------------------------------------------------------------
+# McCormick linearization helpers
+# ---------------------------------------------------------------------------
+
+def _is_var(node):
+    return hasattr(node, 'is_binary') and hasattr(node, 'is_continuous')
+
+
+def _is_binary(node):
+    return _is_var(node) and node.is_binary()
+
+
+def _is_continuous(node):
+    return _is_var(node) and node.is_continuous()
+
+
+def _collect_bilinear_products(expr, found):
+    """Recursively collect (b_var, x_var, prod_expr) for all binary×continuous products."""
+    if not hasattr(expr, 'args'):
+        return
+    if isinstance(expr, ProductExpression):
+        args = list(expr.args)
+        if len(args) == 2:
+            a, b = args[0], args[1]
+            if _is_binary(a) and _is_continuous(b):
+                found.append((a, b, expr))
+                return
+            if _is_binary(b) and _is_continuous(a):
+                found.append((b, a, expr))
+                return
+    for arg in expr.args:
+        _collect_bilinear_products(arg, found)
+
+
+def _linearize_binary_products(model: ConcreteModel) -> None:
+    """Replace all binary×continuous products with exact McCormick linearization (in-place).
+
+    For each unique (b, x) pair with b∈{0,1}, x∈[x_lo, x_hi], introduces w = b·x via:
+      w >= x_lo · b
+      w <= x_hi · b
+      w >= x − x_hi · (1−b)
+      w <= x − x_lo · (1−b)
     """
-    Substitute all fixed VarData objects by their values and
-    remove only those fixed entries from indexed variables.
+    all_products = []
+    for c in model.component_data_objects(pyo.Constraint, active=True, descend_into=True):
+        _collect_bilinear_products(c.body, all_products)
+    for obj in model.component_data_objects(pyo.Objective, active=True, descend_into=True):
+        _collect_bilinear_products(obj.expr, all_products)
 
-    Works with Blocks and IndexedVars.
-    """
+    if not all_products:
+        print("[mccormick] No binary×continuous products found.")
+        return
 
-    # -------------------------------------------------
-    # 1. Substitution map bauen
-    # -------------------------------------------------
+    unique_pairs = {}
+    pair_exprs = {}
+    for b_var, x_var, prod_expr in all_products:
+        key = (b_var.name, x_var.name)
+        unique_pairs.setdefault(key, (b_var, x_var))
+        pair_exprs.setdefault(key, []).append(prod_expr)
+
+    print(f"[mccormick] {len(unique_pairs)} unique pairs, {len(all_products)} occurrences total")
+
+    keys = list(unique_pairs.keys())
+    n = len(keys)
+
+    bounds = {}
+    for key in keys:
+        _, x_var = unique_pairs[key]
+        x_lo = pyo.value(x_var.lb) if x_var.lb is not None else -1e6
+        x_hi = pyo.value(x_var.ub) if x_var.ub is not None else 1e6
+        bounds[key] = (x_lo, x_hi)
+
+    idx = {key: i for i, key in enumerate(keys)}
+    model._mc_w = pyo.Var(
+        range(n),
+        bounds=lambda m, i: (min(bounds[keys[i]][0], 0.0), max(bounds[keys[i]][1], 0.0)),
+    )
 
     sub_map = {}
-    fixed_vardata = []
+    for key in keys:
+        w = model._mc_w[idx[key]]
+        for prod_expr in pair_exprs[key]:
+            sub_map[id(prod_expr)] = w
 
-    for v in model.component_data_objects(
-            pyo.Var,
-            descend_into=True):
+    def _replace_constraint(c):
+        new_body = replace_expressions(c.body, sub_map)
+        if c.equality:
+            c.set_value(new_body == c.lower)
+        elif c.lower is not None and c.upper is not None:
+            c.set_value(pyo.inequality(c.lower, new_body, c.upper))
+        elif c.lower is not None:
+            c.set_value(new_body >= c.lower)
+        else:
+            c.set_value(new_body <= c.upper)
 
-        if v.fixed:
+    for c in list(model.component_data_objects(pyo.Constraint, active=True, descend_into=True)):
+        _replace_constraint(c)
+    for obj in list(model.component_data_objects(pyo.Objective, active=True, descend_into=True)):
+        obj.set_value(replace_expressions(obj.expr, sub_map))
 
-            sub_map[id(v)] = pyo.value(v)
-            fixed_vardata.append(v)
+    model._mc_con = pyo.ConstraintList()
+    for key in keys:
+        b_var, x_var = unique_pairs[key]
+        x_lo, x_hi = bounds[key]
+        w = model._mc_w[idx[key]]
+        model._mc_con.add(w >= x_lo * b_var)
+        model._mc_con.add(w <= x_hi * b_var)
+        model._mc_con.add(w >= x_var - x_hi * (1 - b_var))
+        model._mc_con.add(w <= x_var - x_lo * (1 - b_var))
 
-    if not fixed_vardata:
-        return model
 
-    # -------------------------------------------------
-    # 2. Constraints ersetzen
-    # -------------------------------------------------
+# ---------------------------------------------------------------------------
+# Export
+# ---------------------------------------------------------------------------
 
-    for c in model.component_data_objects(
-            pyo.Constraint,
-            active=True,
-            descend_into=True):
+def export_to_gms(model: ConcreteModel, user_input: InputUserNetwork | None = None,
+                  linearize_bilinear: bool = True,
+                  iteration: int | None = None, phase: int | None = None) -> None:
+    """Export Pyomo model to GAMS (.gms) and MPS format.
 
-        new_expr = replace_expressions(
-            c.expr,
-            substitution_map=sub_map
-        )
-
-        c.set_value(new_expr)
-
-    # -------------------------------------------------
-    # 3. Objectives ersetzen
-    # -------------------------------------------------
-
-    for obj in model.component_data_objects(
-            pyo.Objective,
-            active=True,
-            descend_into=True):
-
-        new_expr = replace_expressions(
-            obj.expr,
-            substitution_map=sub_map
-        )
-
-        obj.set_value(new_expr)
-
-    # -------------------------------------------------
-    # 4. Expressions ersetzen
-    # -------------------------------------------------
-
-    for expr in model.component_data_objects(
-            pyo.Expression,
-            descend_into=True):
-
-        if expr.expr is None:
-            continue
-
-        new_expr = replace_expressions(
-            expr.expr,
-            substitution_map=sub_map
-        )
-
-        expr.set_value(new_expr)
-
-    # -------------------------------------------------
-    # 5. fixierte VarData entfernen
-    # -------------------------------------------------
-
-    touched_components = set()
-
-    for v in fixed_vardata:
-
-        comp = v.parent_component()
-        touched_components.add(comp)
-
-        idx = v.index()
-
-        # einzelne VarData entfernen
-        try:
-            del comp._data[idx]
-        except KeyError:
-            pass
-
-    # -------------------------------------------------
-    # 6. leere Container entfernen
-    # -------------------------------------------------
-
-    for comp in touched_components:
-
-        if len(comp._data) == 0:
-
-            parent = comp.parent_block()
-
-            if parent is not None:
-                parent.del_component(comp)
-
-    return model
-
-def export_to_mod(model: ConcreteModel, filename: str ="network.mod",path: str = "app/opt_solver/network_math_model/"):
+    With linearize_bilinear=True (default), binary×continuous products are replaced
+    by exact McCormick linearizations first, yielding a MILP instead of MINLP.
+    The linearization is applied to a clone so the original model is not modified.
+    Also writes a parallel MPS file used by solve_mps_with_scip for verification.
+    iteration/phase (both or neither): suffix the filename, as in solution_logger.
     """
-    Exportiert ein Pyomo-Modell im AMPL/GAMS-Stil (wie ex3_1_1.mod),
-    mit automatisch umbenannten Variablen (x/i/b) und Constraints (e1,e2,...).
-    Variablenindizes werden fortlaufend vergeben: x1, x2, i3, b4, ...
+    if linearize_bilinear:
+        model = model.clone()
+        _linearize_binary_products(model)
+
+    os.makedirs(_DEBUG_DIR, exist_ok=True)
+    basename = _debug_basename(user_input, iteration, phase)
+    gms_path = os.path.join(_DEBUG_DIR, f'{basename}.gms')
+    model.write(gms_path, format='gams', io_options={
+        'symbolic_solver_labels': True,
+        'warmstart': False,
+    })
+    # Remove solvelink=5 — requires gamscntr.dat (Pyomo/GAMS coupling), breaks standalone GAMS Studio
+    with open(gms_path, 'r') as f:
+        content = f.read()
+    with open(gms_path, 'w') as f:
+        f.write(content.replace('option solvelink=5;\n', ''))
+    print(f"[export] GMS written to {gms_path}")
+
+    mps_path = os.path.join(_DEBUG_DIR, f'{basename}_linearized.mps')
+    model.write(mps_path, format='mps', io_options={'symbolic_solver_labels': True})
+    print(f"[export] MPS written to {mps_path}")
+
+
+def export_to_nl(model: ConcreteModel, user_input: InputUserNetwork | None = None,
+                 linearize_bilinear: bool = False,
+                 iteration: int | None = None, phase: int | None = None) -> None:
+    """Export Pyomo model to AMPL .nl format.
+
+    linearize_bilinear=False (default) keeps nonlinear/bilinear expressions as-is —
+    the .nl format supports them natively (unlike .gms/.mps). With True, binary×
+    continuous products are replaced by exact McCormick linearizations first (same
+    as export_to_gms), written to a separate '_linearized.nl' file.
+    iteration/phase (both or neither): suffix the filename, as in solution_logger.
     """
+    if linearize_bilinear:
+        model = model.clone()
+        _linearize_binary_products(model)
 
-    with open(path + filename, "w") as f:
-        # --- Header ---
-        f.write(f"#  NLP written by Pyomo Export\n#\n")
-        f.write("#  Automatically generated from Pyomo model\n\n\n")
+    os.makedirs(_DEBUG_DIR, exist_ok=True)
+    basename = _debug_basename(user_input, iteration, phase)
+    suffix = '_linearized.nl' if linearize_bilinear else '.nl'
+    nl_path = os.path.join(_DEBUG_DIR, f'{basename}{suffix}')
+    model.write(nl_path, format='nl', io_options={'symbolic_solver_labels': True})
+    print(f"[export] NL written to {nl_path}")
 
-        # --- Variablen sammeln ---
-        cont_vars, int_vars, bin_vars = [], [], []
 
-        for v in model.component_data_objects(pyo.Var, active=True):
-            if v.domain == pyo.Binary:
-                bin_vars.append(v)
-            elif v.domain in [pyo.Integers, pyo.PositiveIntegers]:
-                int_vars.append(v)
-            else:
-                cont_vars.append(v)
+# ---------------------------------------------------------------------------
+# Verification via SCIP
+# ---------------------------------------------------------------------------
 
-        # --- Namenszuordnung (fortlaufend) ---
-        var_map = {}
-        counter = 1
-
-        for v in cont_vars:
-            var_map[v.name] = f"x{counter}"
-            counter += 1
-        for v in int_vars:
-            var_map[v.name] = f"i{counter}"
-            counter += 1
-        for v in bin_vars:
-            var_map[v.name] = f"b{counter}"
-            counter += 1
-
-        # --- Variablenblock ---
-        f.write("# Variables\n")
-        for v in cont_vars + int_vars + bin_vars:
-            name = var_map[v.name]
-            if v.domain == pyo.Binary:
-                dom = "binary"
-            elif v.domain in [pyo.Integers, pyo.PositiveIntegers]:
-                dom = "integer"
-            else:
-                dom = ""
-
-            val = pyo.value(v) if v.value is not None else 0
-            lb = v.lb if v.lb is not None else "minus Infinity"
-            ub = v.ub if v.ub is not None else "Infinity"
-
-            if ub == "Infinity" and lb == "minus Infinity":
-                f.write(f"var {name} {dom} := {val:.6g};\n")
-            elif ub == "Infinity":
-                f.write(f"var {name} {dom} := {val:.6g}, >= {lb};\n")
-            elif lb == "minus Infinity":
-                f.write(f"var {name} {dom} := {val:.6g}, <= {ub};\n")
-            else:
-                f.write(f"var {name} {dom} := {val:.6g}, >= {lb}, <= {ub};\n")
-        f.write("\n")
-
-        # --- Zielfunktion(en) ---
-        for obj in model.component_objects(pyo.Objective, active=True):
-            sense = "minimize" if obj.sense == pyo.minimize else "maximize"
-            expr_str = str(obj.expr)
-            for oldname, newname in var_map.items():
-                expr_str = expr_str.replace(oldname, newname)
-            f.write(f"{sense} obj:    {expr_str};\n\n")
-
-        # --- Constraints ---
-        f.write("subject to\n\n")
-        for i, c in enumerate(model.component_data_objects(pyo.Constraint, active=True), start=1):
-            cname = f"e{i}"
-            expr_str = str(c.body)
-            for oldname, newname in var_map.items():
-                expr_str = expr_str.replace(oldname, newname)
-
-            if c.lower is not None and c.upper is not None and c.lower == c.upper:
-                f.write(f"{cname}:    {expr_str} = {c.lower};\n")
-            elif c.lower is not None:
-                f.write(f"{cname}:    {c.lower} <= {expr_str};\n")
-            elif c.upper is not None:
-                f.write(f"{cname}:    {expr_str} <= {c.upper};\n")
-
-    print(f"✅ Modell exportiert nach '{filename}' mit fortlaufenden Variablenindizes.")
-
-def convert_mod_to_gms(mod_file: str, gms_file: str, path: str  = "app/opt_solver/network_math_model/"):
-    """
-    Converts an AMPL/Pyomo .mod file into a GAMS .gms file.
-    Keeps variable definitions, bounds, initial values, constraints, and objective.
-    """
-
-    with open(path + mod_file, "r", encoding="utf-8") as f:
-        mod_text = f.read()
-
-    # Convert '#' comments to '*' comments
-    gms_text = re.sub(r"^#(.*)$", r"*\1", mod_text, flags=re.MULTILINE)
-
-    # Extract variables with optional bounds and initial values
-    var_pattern = re.compile(
-        r"var\s+([a-zA-Z_]\w*)(?:\s+([a-zA-Z_]\w*))?\s*:?=\s*([0-9eE.+-]+)?(?:,\s*>=\s*([0-9eE.+-]+))?(?:,\s*<=\s*([0-9eE.+-]+))?;",
-        re.MULTILINE
-    )
-
-    var_defs = var_pattern.findall(mod_text)
-    variables = []
-    var_bin = []
-    var_int = []
-    bounds_statements = []
-
-    for var, dom, val, lb, ub in var_defs:
-        variables.append(var)
-        if dom == "binary":
-            var_bin.append(var)
-        elif dom== "integer":
-            var_int.append(var)
-        if val:
-            bounds_statements.append(f"{var}.l = {val};")
-        if lb:
-            bounds_statements.append(f"{var}.lo = {lb};")
-        if ub:
-            bounds_statements.append(f"{var}.up = {ub};")
-
-    # Add objvar (used in GAMS for the objective function)
-    if "objvar" not in variables:
-        variables.append("objvar")
-
-    var_decl = "Variables " + ",".join(variables) + ";\n\n"
-    var_bin_decl = "Binary Variables " + ",".join(var_bin) + ";\n\n"
-    var_int_decl = "Integer Variables " + ",".join(var_int) + ";\n\n"
-
-    # Detect equation names
-    eq_names = re.findall(r"(?m)^\s*(e\d+)\s*:", mod_text)
-    eq_decl = ""
-    if eq_names:
-        eq_decl = "Equations " + ",".join(eq_names) + ";\n\n"
-
-    # Extract objective function
-    obj_match = re.search(r"minimize\s+(\w+):\s*(.*?);", mod_text, re.DOTALL)
-    obj_name = None
-    obj_expr = None
-    if obj_match:
-        obj_name = obj_match.group(1)
-        obj_expr = obj_match.group(2).strip()
-
-    # Build constraint equations
-    constraints_block = ""
-    for eq_name in eq_names:
-        match = re.search(
-            rf"{eq_name}:\s*(.*?)\s*(<=|>=|=)\s*(.*?);", mod_text)
-        if match:
-            expr, sign, rhs = match.groups()
-            sign_map = {"<=": "=L=", ">=": "=G=", "=": "=E="}
-            constraints_block += f"{eq_name}.. {expr.strip()} {sign_map[sign]} {rhs.strip()};\n"
-
-    # Add the objective definition in GAMS form
-    if obj_expr:
-        constraints_block = f"objdef.. objvar =E= {obj_expr};\n" + constraints_block
-        eq_decl = "Equations objdef," + ",".join(eq_names) + ";\n\n"
-
-    # Assemble final GAMS file
-    header = (
-        "$offlisting\n"
-        "* Automatically converted from .mod to .gms\n\n"
-    )
-
-    gms_body = (
-        header
-        + var_decl
-        + var_bin_decl
-        + var_int_decl
-        + eq_decl
-        + constraints_block
-        + "\n* Variable bounds and initial values\n"
-        + "\n".join(bounds_statements)
-        + "\n\nModel m / all /;\n\n$if NOT '%gams.u1%' == '' $include '%gams.u1%'\n\n$if not set MINLP $set MINLP MINLP\nSolve m using %MINLP% minimizing objvar;"
-    )
-
-    with open(path + gms_file, "w", encoding="utf-8") as f:
-        f.write(gms_body)
-
-    print(f"Conversion complete: '{gms_file}'")
-    print(f"Detected {len(variables)} variables and {len(eq_names)} constraints.")
-
-def export_model(model:ConcreteModel, filename,path:str = "app/opt_solver/network_math_model/"):
-    with open(path + filename, "w") as f:
-        #model.pprint(ostream=f)
-        for c in model.component_data_objects(
-                pyo.Constraint,
-                active=True,
-                descend_into=True):
-            c.pprint(ostream=f)
+# def _write_scip_gms(scip: ScipModel, filename: str) -> None:
+#     """Write current SCIP transformed problem to a GMS file in _DEBUG_DIR."""
+#     path = os.path.join(_DEBUG_DIR, filename)
+#     scip.setBoolParam('reading/gmsreader/replaceforbiddenchars', True)
+#     scip.writeProblem(path, trans=True)
+#     if os.path.exists(path):
+#         print(f"[scip] Written {path}")
+#     else:
+#         print(f"[scip] WARNING: could not write {path}")
+#
+#
+# def solve_mps_with_scip(mps_filename: str = 'network_linearized.mps', gap: float = 1e-4,
+#                         export_presolved_gms: bool = False,
+#                         export_root_node_gms: bool = False) -> None:
+#     """Solve the MPS export of the linearized model with SCIP and print objective bounds.
+#
+#     export_presolved_gms: write network_presolved.gms after SCIP presolving.
+#     export_root_node_gms: write network_root_node.gms after root node processing,
+#                           then restart a fresh SCIP instance for the full solve.
+#     """
+#     mps_path = os.path.join(_DEBUG_DIR, mps_filename)
+#     print(f"[scip] Reading {mps_path}")
+#
+#     scip = ScipModel()
+#     scip.setRealParam('limits/gap', gap)
+#     scip.readProblem(mps_path)
+#     scip.presolve()
+#
+#     if export_presolved_gms:
+#         _write_scip_gms(scip, 'network_presolved.gms')
+#
+#     if export_root_node_gms:
+#         # Process only the root node, then capture the state (LP + cuts)
+#         scip.setLongintParam('limits/nodes', 1)
+#         scip.optimize()
+#         _write_scip_gms(scip, 'network_root_node.gms')
+#         print(f"[scip] Root node: primal={scip.getPrimalbound():.6f}, dual={scip.getDualbound():.6f}")
+#         # Restart with a fresh instance for the full solve
+#         print(f"[scip] Restarting full solve...")
+#         scip = ScipModel()
+#         scip.setRealParam('limits/gap', gap)
+#         scip.readProblem(mps_path)
+#
+#     scip.optimize()
+#     best = scip.getBestSol()
+#     if best is None:
+#         print("[scip] No solution found.")
+#         return
+#     print(f"[scip] Objective:    {scip.getSolObjVal(best):.6f}")
+#     print(f"[scip] Primal bound: {scip.getPrimalbound():.6f}")
+#     print(f"[scip] Dual bound:   {scip.getDualbound():.6f}")
+#     print(f"[scip] Gap:          {scip.getGap():.2e}")

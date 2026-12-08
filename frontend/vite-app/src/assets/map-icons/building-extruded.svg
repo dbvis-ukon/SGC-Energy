@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="1.6"
+     stroke-linejoin="round" stroke-linecap="round">
+
+    <!-- same footprint, identical coordinates in all three files so they stack -->
+    <!-- footprint: bottom face of the isometric box -->
+    <path d="
+    M 3 15.5
+    L 9 9
+    L 20.6 12.8
+    L 15 19.8
+    Z"
+          fill="currentColor" fill-opacity="0.08"/>
+
+    <path d="
+        M3 15.5    V9.3
+        M9 9       V3.5
+        M20.6 12.8 V7.2
+        M15 19.8   V13.4"
+    />
+
+    <!-- top face 6 units up, plus the three visible vertical edges -->
+    <path d="
+    M 3 9.3
+    L 9 3.5
+    L 20.6 7.2
+    L 15 13.4
+    Z"
+          fill="none"/>
+
+
+</svg>

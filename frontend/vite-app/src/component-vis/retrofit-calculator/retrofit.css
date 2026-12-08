@@ -1,5 +1,29 @@
+/* fills the tab (inside PageBackground) and never scrolls, so the sidebar stays put */
+.retrofit-layout {
+    position: relative;
+    height: 100%;
+}
+
+/* the page scrolls in its own layer, below the sidebar */
+.retrofit-scroll {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    /* keeps the column where it is when results make the page scroll, and in line with the landing page */
+    scrollbar-gutter: stable;
+}
+
+
+.retrofit-page-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+
+
 .retrofit-wrapper {
-    --page-max-width: 1400px;
+    background-color: #f5f5f5;
+    --page-max-width: 1000px;
     --side-padding: 1.5rem;
 
     max-width: var(--page-max-width);
@@ -9,23 +33,144 @@
     padding-left: var(--side-padding);
     padding-right: var(--side-padding);
     width: 100%;
+    flex: 1;
 
     box-shadow: 0 0 24px rgba(0, 0, 0, 0.08);
 }
 
-.swipe-open-strip {
-    transition: background 0.2s ease;
+.retrofit-content {
+    max-width: 1000px; /* keep text readable, don't stretch to 1400px */
+    padding-top: 2rem;
 }
 
-.swipe-open-strip:hover {
-    box-shadow: 5px 0 12px rgba(0, 0, 0, 0.08);
+/* wide charts scroll sideways; padding keeps overlay scrollbars off the last row */
+.retrofit-scroll-x {
+    overflow-x: auto;
+    padding-bottom: 12px;
 }
 
-.swipe-open-strip:hover .swipe-arrow {
-    color: #333 !important;
-    font-size: 14px !important;
+.retrofit-sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* off-white like the page column, the panels inside are cards like the results */
+    background: #f7f7f7;
+    border-right: 1px solid #e5e5e5;
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.08);
+    transition: width 0.2s ease;
+    touch-action: pan-y; /* vertical scroll stays native, horizontal moves go to the swipe-to-close */
+}
 
+.retrofit-sidebar--collapsed {
+    cursor: pointer;
+}
 
+.retrofit-sidebar--collapsed:hover {
+    background: #eef3f7;
+}
+
+.retrofit-sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-bottom: 1px solid #e5e5e5;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.retrofit-sidebar-title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.retrofit-sidebar-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.retrofit-sidebar-footer {
+    flex-shrink: 0;
+    padding: 12px;
+    box-sizing: border-box;
+    border-top: 1px solid #e5e5e5;
+}
+
+/* drawer mode: dims the page behind the open sidebar, a tap on it closes the sidebar */
+.retrofit-sidebar-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+/* collapsed strip label, reads top to bottom. Rotated instead of writing-mode: vertical-rl,
+   which renders Latin fonts unevenly (same approach as the scenario map sidebar) */
+.retrofit-sidebar-collapsed-label {
+    position: relative;
+    width: 100%;
+    height: 0;
+    margin-top: 14px;
+}
+
+.retrofit-sidebar-collapsed-label > span {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform-origin: 0 0;
+    transform: rotate(90deg) translateY(-50%);
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px;
+    line-height: 1;
+    color: #666;
+    white-space: nowrap;
+    user-select: none;
+}
+
+/* panels as cards, same border and tint as the result cards (.card.solution) */
+.retrofit-sidebar-collapse.ant-collapse {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: transparent;
+}
+
+.retrofit-sidebar-collapse.ant-collapse > .ant-collapse-item {
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    background-color: #add8e60f;
+    overflow: hidden;
+}
+
+.retrofit-sidebar-collapse.ant-collapse > .ant-collapse-item > .ant-collapse-header {
+    align-items: center;
+    padding: 12px 16px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.retrofit-sidebar-collapse.ant-collapse > .ant-collapse-item > .ant-collapse-panel,
+.retrofit-sidebar-collapse.ant-collapse > .ant-collapse-item > .ant-collapse-content {
+    background: transparent;
+    border-top: 1px solid #e5e5e5;
+}
+
+/* the panel is the card now, the card inside only keeps its content layout */
+.retrofit-sidebar-collapse.ant-collapse > .ant-collapse-item .card {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
 }
 
 .title {
@@ -51,16 +196,29 @@
     margin-bottom: 0.5rem;
 }
 
-.section-title {
-    font-size: 1.1rem;
+.card h3 {
+    font-size: 0.9rem;
     font-weight: 600;
-    margin-bottom: 0.5rem;
+    color: #555;
+    margin: 0.75rem 0 0.25rem;
+}
+
+.card h3:first-child {
+    margin-top: 0;
 }
 
 .card p {
     color: #555;
     font-size: 0.9rem;
     line-height: 1.5;
+}
+
+.card .card-subtitle {
+    color: #aaa;
+    font-size: 0.8rem;
+    font-style: italic;
+    margin-top: -0.4rem;
+    margin-bottom: 0.75rem;
 }
 
 .field-group {
@@ -96,4 +254,74 @@
 
 .solution {
     background-color: #add8e60f
+}
+
+/* shared side padding of the selection card and the result cards, so their edges line up */
+.retrofit-viewer-padding {
+    padding: 0.5rem 1.5rem;
+}
+
+@media (max-width: 640px) {
+    .retrofit-viewer-padding {
+        padding: 0.5rem 0;
+    }
+
+    .retrofit-wrapper {
+        --side-padding: 0.75rem;
+    }
+}
+
+/* ── selection card (quarter, building, calculate) ── */
+.retrofit-selection {
+    container-type: inline-size; /* the layout follows the card's width, which changes with the sidebar */
+}
+
+/* wide: quarter | building | button in one row, aligned on the field bottoms */
+.retrofit-selection-grid {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr) auto;
+    align-items: end;
+    gap: 0.75rem 1rem;
+}
+
+.retrofit-selection-field {
+    margin-bottom: 0;
+    min-width: 0; /* lets the select shrink inside the grid instead of overflowing */
+}
+
+/* narrow: stacked, everything full width */
+@container (max-width: 520px) {
+    .retrofit-selection-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .retrofit-selection-calc {
+        width: 100%;
+    }
+}
+
+.retrofit-selection-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.retrofit-selection-notes:empty {
+    display: none;
+}
+
+.retrofit-custom-option {
+    color: blueviolet;
+    font-weight: 600;
+}
+
+/* ── bar charts (ranking, heat loss, heating costs) ── */
+/* wide cards: the chart is a centered block, its text stays left aligned so every row starts at the same x.
+   From 600px block width the names move left of the bars (bar-chart-layout.tsx) */
+.retrofit-bar-chart {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
 }

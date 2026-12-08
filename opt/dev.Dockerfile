@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y \
     libreadline8 \
     && rm -rf /var/lib/apt/lists/*
 
-# Build SCIP from source 
+# --- build SCIP from source ---
  RUN apt-get update && apt-get install -y wget curl build-essential cmake libtbb-dev && rm -rf /var/lib/apt/lists/*
  RUN wget https://scipopt.org/download/release/scip-9.2.3.tgz \
      && tar xzf scip-9.2.3.tgz \

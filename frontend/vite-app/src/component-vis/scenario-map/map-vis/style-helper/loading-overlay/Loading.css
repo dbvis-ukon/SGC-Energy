@@ -1,0 +1,58 @@
+.loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.8);
+
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    /* fade out over 0.4s, then flip visibility at the very end */
+    transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+
+.loading-overlay.is-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    /* flip visibility immediately, then fade in */
+    transition: opacity 0.4s ease, visibility 0s linear 0s;
+}
+
+.loading-overlay__content {
+    text-align: center;
+}
+
+.loading-overlay__text {
+    margin-top: 16px;
+    font-size: 16px;
+    color: #555;
+    animation: loading-text-in 0.25s ease;
+}
+
+@keyframes loading-text-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-overlay,
+    .loading-overlay.is-visible {
+        transition: none;
+    }
+
+    .loading-overlay__text {
+        animation: none;
+    }
+}
+

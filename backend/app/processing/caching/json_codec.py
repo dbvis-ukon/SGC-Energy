@@ -95,3 +95,36 @@ def read_json_cache(path: Path) -> Any:
         with open(path, "r", encoding="utf-8") as f:
             raw = json.load(f)
     return _decode(raw)
+
+
+def _canonical_dumps(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _canonicalize_encoded(enc: Any) -> Any:
+    """Make encoded data order-independent where order has no meaning (dict items, set items)."""
+    if isinstance(enc, list):
+        return [_canonicalize_encoded(x) for x in enc]
+    if isinstance(enc, dict):
+        t = enc.get("__type__")
+        if t == "dict":
+            items = [[_canonicalize_encoded(k), _canonicalize_encoded(v)] for k, v in enc["items"]]
+            items.sort(key=lambda kv: _canonical_dumps(kv[0]))
+            return {"__type__": "dict", "items": items}
+        if t == "set":
+            items = [_canonicalize_encoded(x) for x in enc["items"]]
+            items.sort(key=_canonical_dumps)
+            return {"__type__": "set", "items": items}
+        if t == "tuple":
+            return {"__type__": "tuple", "items": [_canonicalize_encoded(x) for x in enc["items"]]}
+        return {k: _canonicalize_encoded(v) for k, v in enc.items()}  # e.g. shapely: already deterministic
+    return enc
+
+
+def canonical_encode(obj: Any, *, float_precision: Optional[int] = None) -> Any:
+    """Encode with the cache codec, then normalize so equal inputs always give identical JSON."""
+    return _canonicalize_encoded(_encode(obj, float_precision=float_precision))
+
+
+def canonical_dumps(obj: Any, *, float_precision: Optional[int] = None) -> str:
+    return _canonical_dumps(canonical_encode(obj, float_precision=float_precision))

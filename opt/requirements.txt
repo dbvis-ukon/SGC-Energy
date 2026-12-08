@@ -1,29 +1,30 @@
 
 # Types
-pydantic==2.12.5
+pydantic==2.13.5
 
 # basic webserver
-fastapi==0.135.3
-uvicorn[standard]==0.44.0
-gunicorn==25.3.0
+fastapi==0.142.2
+uvicorn[standard]==0.54.0
+gunicorn==26.2.0
 
 # client request to other APIs
 httpx==0.28.1
-orjson==3.11.8 # parsing json threaded and async
+orjson==3.12.0 # parsing json threaded and async
+
+# db queries
+psycopg==3.3.6
+psycopg[binary]==3.3.6
 
 # scientific python
-scipy==1.17.1
-numpy==2.4.4
-pandas==3.0.2
-matplotlib==3.10.8
-
-# reading excel spreadsheets
-openpyxl==3.1.5
+scipy==1.18.1
+numpy==2.5.3
+pandas==3.0.6
+matplotlib==3.11.2
 
 # geo-data handling
 shapely==2.1.2
-geopandas==1.1.3
+geopandas==1.2.0
 
 # modelling
-pyomo==6.9.4
-pyomo[extras]==6.9.4
+pyomo==6.10.1
+PySCIPOpt==6.2.1

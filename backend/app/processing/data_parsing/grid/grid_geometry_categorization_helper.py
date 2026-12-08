@@ -3,9 +3,9 @@ from typing import Any, Optional
 import geopandas as gpd
 from shapely import LineString, Point
 
-from app.processing.data_parsing.grid.grid_types.graph_types import GridEdge, NodePairToEdgeMapType, \
-    EdgeId_int, NodePairIds, NodeId_int, CoordToNodeMap, Coord, GridNode, PathSegmentKind, \
-    PathSegment
+from app.data_models.base_data_types import Coord2D, NodeId_int, NodePairIds, NodePairToEdgeMapType, EdgeId_int, \
+    CoordToNodeMap
+from app.processing.data_parsing.grid.grid_types.graph_types import GridNode, GridEdge, PathSegmentKind, PathSegment
 
 
 # Helpers
@@ -41,7 +41,7 @@ def round_geometry(gdf: gpd.GeoDataFrame, precision: int = 2) -> gpd.GeoDataFram
     return gdf.assign(geometry=rounded_geom)
 
 
-def snap_coord(coord: Coord, tol: float = 0.05) -> tuple[float, float]:
+def snap_coord(coord: Coord2D, tol: float = 0.05) -> tuple[float, float]:
     """Snap coordinate to nearest grid point defined by tol (in meters)."""
     x = round(round(coord[0] / tol) * tol, 2)
     y = round(round(coord[1] / tol) * tol, 2)
@@ -49,7 +49,7 @@ def snap_coord(coord: Coord, tol: float = 0.05) -> tuple[float, float]:
 
 
 def add_new_node(
-        curr_coord: Coord,
+        curr_coord: Coord2D,
         new_nodes: dict[NodeId_int, GridNode],
         curr_node_num: int,
         curr_sub_net: int,
@@ -300,7 +300,7 @@ def categorize_lines(lines_gdf: gpd.GeoDataFrame,
         for path_sub_segment_idx in range(0, len(curr_geom.coords)):
 
             # add a new node for every coord in the linestring, it the coord isn't already known
-            curr_coord: Coord = (curr_geom.coords[path_sub_segment_idx][0], curr_geom.coords[path_sub_segment_idx][1])
+            curr_coord: Coord2D = (curr_geom.coords[path_sub_segment_idx][0], curr_geom.coords[path_sub_segment_idx][1])
 
             curr_node_id = add_new_node(curr_coord,
                                         all_points,

@@ -33,9 +33,12 @@ services:
     platform: linux/amd64
     container_name: sgc-energy-backend
     image: sgc-energy-backend:latest
-    build: 
+    build:
       context: ./backend
       dockerfile: dev.Dockerfile
+    depends_on:
+      - database
+      - optimization
     ports:
       - "5001:5001"
     volumes:
@@ -43,6 +46,17 @@ services:
     environment:
       - DEV_MODE=true # Enable development mode with hot reloading in the entrypoint.sh
       - ROOT_PATH=/api/backend # used for the redirect to work with the proxy
+      - OPTIMIZATION_API_URL=sgc-energy-optimization:6000 # for direct calls to optimization container
+
+      # Database API
+      - POSTGRES_HOST=database
+      - POSTGRES_PORT=5432
+
+      # Credentials (mirrors the env in the Postgres service)
+      - POSTGRES_DB=sgcedb
+      - POSTGRES_USER=sgceuser
+      # Only for this local docker-compose setup, never use this password anywhere else
+      - POSTGRES_PASSWORD=local_db_password
 
   optimization:
     container_name: sgc-energy-optimization
@@ -52,7 +66,7 @@ services:
       context: ./opt
       dockerfile: dev.Dockerfile
     depends_on:
-      - backend
+      - database
     ports:
       - "6000:6000"
     volumes:
@@ -60,7 +74,40 @@ services:
     environment:
       - DEV_MODE=true # Enable development mode with hot reloading in the entrypoint.sh
       - ROOT_PATH=/api/opt # used for the redirect to work with the proxy
-      - BACKEND_API_URL=sgc-energy-backend:5001 # for communication to the back end
+      # true = only precomputed scenarios, custom solves refused (like main). Changing it needs a container
+      # recreate:  docker compose up -d optimization  - for a quick UI-only check use the DEV switch in the header
+      - SCENARIO_LOCK=false
+
+      # Database API
+      - POSTGRES_HOST=database
+      - POSTGRES_PORT=5432
+
+      # Credentials (mirrors the env in the Postgres service)
+      - POSTGRES_DB=sgcedb
+      - POSTGRES_USER=sgceuser
+      # Only for this local docker-compose setup, never use this password anywhere else
+      - POSTGRES_PASSWORD=local_db_password
+
+  database:
+    container_name: sgc-energy-database
+    image: sgc-energy-database:latest
+    build: # Build configuration
+      context: ./database
+      dockerfile: dev.Dockerfile
+    environment:
+      # Credentials automatically picked up by the Postgres instance on startup
+      - POSTGRES_DB=sgcedb
+      - POSTGRES_USER=sgceuser
+      # Only for this local docker-compose setup, never use this password anywhere else
+      - POSTGRES_PASSWORD=local_db_password
+    ports: # Port mapping
+      - "5432:5432"
+    tmpfs:
+      # Live database files deliberately NOT persisted locally: every start begins empty and restores the seed dump!
+      - /var/lib/postgresql:size=2g
+    volumes: # Volume mapping
+      - ./database/mount-data:/mount-data
+
 
 volumes:
   node_modules:

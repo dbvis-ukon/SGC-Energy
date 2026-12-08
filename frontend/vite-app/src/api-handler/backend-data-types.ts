@@ -1,205 +1,168 @@
-import {Coord, Coord3D, PolygonCoords} from "../component-vis/maps/base-map-vis/map-feature-types.ts";
+import {Coord, Coord3D} from "../component-vis/scenario-map/base-map-vis/map-feature-types.ts";
 
 
-// API result types:
-export interface BaseBackendPolygonGeometry {
-    coordinates: PolygonCoords,
-    type: string;
+// Nested/helper types, for internal typing refer to respective parsing step
+export interface GeoJSONGeometry {
+    type: string
+    coordinates: Coord[][]
 }
 
-export interface BaseBackendPolygonGeometryType {
-    id: number;
-    geometry: BaseBackendPolygonGeometry
+export const SurfaceKind = {
+    roof: "roof",
+    wall: "wall",
+    ground: "ground",
 }
 
-export interface DistrictAreaUseBackendType extends BaseBackendPolygonGeometryType {
-    old_identifier: string;
-    name?: string;
-    last_update?: string;
-    area_use: string;
-    description?: string;
-}
+export type SurfaceKind = (typeof SurfaceKind)[keyof typeof SurfaceKind]
 
-export interface AreaUseDataResponse {
-    area_usage: DistrictAreaUseBackendType[];
-}
+export type SurfaceMeshCollection = {
+    [key in SurfaceKind]: {
+        positions: number[];    // flat [x,y,z,...] in *local* coords (pos - anchor)
+        indices: number[];      // uint32 indices into vertex list (triangles)
+        normals: number[];      // optional; same length as positions
+    };
+};
 
-export interface PlotDataBackendType extends BaseBackendPolygonGeometryType {
-    old_identifier: string;
-    plot_identifier: string;
-    name?: string;
-    area_use: string;
-    description?: string;
-    plot_area?: number;
-}
-
-export interface PlotDataResponse {
-    plots: PlotDataBackendType[];
-}
-
-export interface BuildingDataBackendType extends BaseBackendPolygonGeometryType {
-    old_identifier: string;
-    name: string;
-    building_use: string;
-    description?: string;
-    raw_address: string;
-    plot_area: number;
-    is_housing: boolean;
-}
-
-export interface BuildingDataResponse {
-    buildings: BuildingDataBackendType[];
-}
-
-export interface TriMesh {
-    positions: number[]  // flat [x,y,z,...] in *local* coords (pos - anchor), always divisible by 3
-    indices: number[]  // uint32 indices into vertex list (triangles), always divisible by 3
-    normals: number[]  // optional, same length as positions
-}
-
-export const surfaceKinds = ["roof", "wall", "ground"] as const;
-export type SurfaceKind = typeof surfaceKinds[number];
-
-export type SurfaceMeshCollection = Record<SurfaceKind, TriMesh>;
-
-export interface Base3DGeometryType {
-    geometry: BaseBackendPolygonGeometry  // 2D ground level
+export interface Base3DGeometryTransportType {
+    geometry: GeoJSONGeometry  // 2D ground level
     anchor: Coord3D  // for the meshes, so they only store relative/localized distances
     grouped_mesh: SurfaceMeshCollection  // grouped mesh for this building (all parts)
 }
 
-export interface Building3dModelDataFeatureType {
-    id: number;
-    old_identifier: string;
-    raw_address: string;
-    building_geometry: Base3DGeometryType[]
+export interface PlotMetaData {
+    old_id: string
+    plot_id: string
+    use: string
+    name?: string
+    descr?: string
 }
 
-export interface Building3dModelDataBackendType {
-    building_models: Building3dModelDataFeatureType[];
-}
-
-export interface Building3dModelDataResponse {
-    building_3d_models: Building3dModelDataBackendType;
-}
-
-export interface RawGridNode {
-    name: string;
-    node_id: number;
-    coord: [number, number]; // a single coordinate
-    sub_net_id: number;
-    type: string;
-}
-
-export interface RawGridEdge {
-    cable_type: number;
-    edge_id: number;
-    node_ids: [number, number]; // tuple of 2 node IDs
-    occurrence: number;
-    sub_net_id: number;
-}
-
-export interface GridDataBackendType {
-    nodes: RawGridNode[];
-    edges: RawGridEdge[];
-}
-
-export interface GridDataResponse extends GridDataBackendType {}
-
-
-
-
-
-
-
-
-
-
-
-
-
-export interface RawHousePolygons {
-    index: number;
-    name: string | null;
-    geometry: [number, number][][]; // coordinate arrays, with the first being the outer shell the rest being holes
-    raw_address: string;
-    unique_building_id: string;
-    unique_plot_id: string;
-    address_street: string;
-    address_number: string | null;
-    address_addendum: string;
-    build_area: number;
-    building_description: string;
-    building_use: string;
-}
-
-export interface RawOSMNode{
-    id: number;
-    geometry: [number, number][]; // a single coordinate, not an array of coords bit it's still wrapped
-    is_junction: boolean;
-}
-
-export interface RawOSMEdge extends RawGridEdge {}
-
-
-export interface AbstractNode {
-    node_id: number;
-    name: string;
-    coord: Coord;
-}
-
-export interface AbstractEdge {
-    edge_id: number;
-    node_ids: [number, number];
+export interface CleanPlotDataTransportType {
+    id: number
+    meta: PlotMetaData
+    model: GeoJSONGeometry  // used for rendering
+    house_buildings: number[]  // links to clean buildings
+    auxiliary_buildings: number[]  // ^^
 }
 
 
-export interface AbstractNodeVariants {
-    base: AbstractNode[];
-    left: AbstractNode[];
-    right: AbstractNode[];
-}
+export type AddressSource = "lod2" | "alkis" | "plot" | "none"
 
-export interface AbstractEdgeVariants {
-    base: AbstractEdge[];
-    left: AbstractEdge[];
-    right: AbstractEdge[];
-}
-
-export interface ClusterToAbstractEdge {
-    [cluster_id: number]: number[]; // edge ids
-} // due to how json is converted the key will probably be string!
-
-export interface AbstractEdgeToCluster {
-    [edge_id: number]: number[]; // cluster ids
-} // due to how json is converted the key will probably be string!
-
-export interface ClusterToHouses {
-    [cluster_id: number]: string[]; // building/ house ids
-}
-
-export interface HouseToCluster {
-    [unique_building_id: string]: number; // cluster id (unique for each house)
+export interface CleanAddress {
+    street?: string
+    number: number  // can be -1 if no valid number is given
+    addendum?: string
+    source: AddressSource
 }
 
 
-
-
-
-
-
-export interface OSMStreetsResponse {
-    osm_points: {[id: string]: RawOSMNode};
-    osm_edges: RawOSMEdge[];
+export interface HeatDemandReference {
+    q_h_year: number  // space heating need [kWh/a]
+    q_w_year: number  // hot water need [kWh/a]
+    q_outg_year: number  // generator output heating + DHW [kWh/a]
 }
 
-export interface AbstractClusteredNetworkResponse {
-    nodes: AbstractNodeVariants;
-    edges: AbstractEdgeVariants;
-    cluster_to_edges: ClusterToAbstractEdge;
-    edge_to_clusters: AbstractEdgeToCluster;
-    cluster_to_houses: ClusterToHouses;
-    house_to_clusters: HouseToCluster;
+
+export interface BuildingMetaData {
+    alkis_id: string
+    use: string
+    address: CleanAddress
+    name?: string
+    descr?: string
+    usable_floor_area?: number
+    floors: number
+    iwu_size?: string
+    iwu_age?: string
+    heritage_protected: boolean  // listed building, restricts retrofit measures
+    heat_demand_ref: HeatDemandReference  // provider values, info only
 }
+
+
+export interface OrientedSurfaceArea {
+    part_id?: number  // building part; absent in caches built before it existed
+    area: number
+    orientation: number  // degrees from north (azimuth) [0°, 360°]
+    inclination: number  // degrees from horizontal (slope) [0°, 90°]
+    // fraction of this surface blocked by a neighbouring wall.
+    // computed by the backend's wall-proximity step, but absent from cached building
+    // data generated before that step existed - always narrow before use.
+    blocked_ratio?: number | null
+}
+
+export interface BuildingSurfaceAreas {
+    base_area: number
+    wall_area: OrientedSurfaceArea[]
+    roof_area: OrientedSurfaceArea[]
+}
+
+export interface VolumePartData {
+    part_id: number         // matches OrientedSurfaceArea.part_id
+    base_area: number       // projected roof area of this building part
+    eave_height: number     // max eave of the part's main roof faces, above ground
+    roof_volume: number     // volume above eave_height within this part
+    roof_type: string | null  // AdV roofType code from LoD2, e.g. "1000", "3100"
+}
+
+export interface BuildingVolumeData {
+    box_volume: number   // volume below each part's eave_height
+    roof_volume: number  // volume above each part's eave_height (0 if flat)
+    box_height: number   // box_volume / base area
+    roof_height: number  // area-weighted ridge rise above eave_height (0 if flat)
+    total_height: number // box_height + roof_height
+    parts: VolumePartData[]
+}
+
+export type FrontSource = "street" | "largest_wall"
+
+// Part position in the front view, seen from the street
+export interface PartFrontPosition {
+    part_id: number       // matches VolumePartData.part_id
+    left: number          // outer extent over full depth (m), 0 = left end of all parts
+    right: number
+    front_left: number    // the part's own front edge (m), same axis and origin
+    front_right: number
+    depth_min: number     // behind the frontmost building point (m), 0 = at front
+    depth_max: number
+    is_front: boolean     // part lies on the building front
+}
+
+export interface BuildingFrontData {
+    azimuth: number          // outward normal of the front facade, degrees from north
+    width: number            // footprint extent along the front (m)
+    neighbor_left: boolean   // seen from the street
+    neighbor_right: boolean
+    neighbor_front: boolean
+    neighbor_back: boolean
+    source: FrontSource
+    street_distance: number | null  // footprint to address street (m), null without match
+    parts: PartFrontPosition[]
+}
+
+export interface CleanBuildingDataTransportType {
+    id: number
+    meta: BuildingMetaData
+    model: Base3DGeometryTransportType  // used for rendering
+    surfaces: BuildingSurfaceAreas  // used for further calculations
+    volume: BuildingVolumeData
+    front: BuildingFrontData | null  // null without unblocked walls
+}
+
+
+// types returned by the data routes
+export interface CleanedPlotDataPayload {
+    plots: CleanPlotDataTransportType[]
+    buildings: CleanBuildingDataTransportType[]
+}
+
+
+export interface IndexedPlotData {
+    [id: string]: CleanPlotDataTransportType
+}
+
+export interface IndexedBuildingData {
+    [id: string]: CleanBuildingDataTransportType
+}
+
+
 
 

@@ -1,12 +1,44 @@
 <!doctype html>
-<html lang="en">
+<!-- lang matches the app's default locale (de-DE, translation-handler/translation-context.tsx) -->
+<html lang="de">
 <head>
     <meta charset="UTF-8"/>
-    <link rel="icon" type="image/svg+xml" href="/Logo-Ls_Keim.svg"/>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Smart Green City Energy Demonstrator</title>
+    <title>Smart Green City: Energieplanung im Quartier | Universität Konstanz</title>
+
+    <!-- Search engines: the app renders client-side, so this is all a crawler sees without running JS.
+         Indexing itself is controlled by nginx (robots.txt / X-Robots-Tag, only main may be indexed). -->
+    <meta name="description"
+          content="Interaktiver Demonstrator zur Energieplanung im Quartier: Szenarien für Wärmenetz und Wärmepumpen sowie ein Sanierungsrechner für Gebäude in Konstanz. Ein Smart-Green-City-Projekt der Universität Konstanz."/>
+    <meta name="author" content="Universität Konstanz"/>
+    <meta name="theme-color" content="#ffffff"/>
+
+    <!-- Link previews (messengers, social media). og:url/og:image need absolute URLs: in k8s nginx replaces
+         the origin placeholder below with https://<requested host> (frontend/nginx-deployment/nginx.template.conf),
+         so every deployment points to itself. In the local Vite dev server the placeholder stays. -->
+    <meta property="og:type" content="website"/>
+    <meta property="og:url" content="__SITE_ORIGIN__/"/>
+    <meta property="og:image" content="__SITE_ORIGIN__/og-preview.jpg"/>
+    <meta property="og:image:type" content="image/jpeg"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="701"/>
+    <meta property="og:image:alt" content="Szenario-Editor: Karte eines Konstanzer Quartiers mit Wärmenetz und Wärmepumpen je Gebäudecluster"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta property="og:locale" content="de_DE"/>
+    <meta property="og:site_name" content="Smart Green City Konstanz"/>
+    <meta property="og:title" content="Smart Green City: Energieplanung im Quartier"/>
+    <meta property="og:description"
+          content="Interaktiver Demonstrator zur Energieplanung im Quartier: Szenarien für Wärmenetz und Wärmepumpen sowie ein Sanierungsrechner für Gebäude in Konstanz."/>
 </head>
 <body>
+<noscript>
+    <h1>Smart Green City: Energieplanung im Quartier</h1>
+    <p>
+        Dieser interaktive Demonstrator der Universität Konstanz zeigt Szenarien zur Wärmeversorgung im Quartier
+        und enthält einen Sanierungsrechner für Gebäude. Bitte aktivieren Sie JavaScript, um die Anwendung zu nutzen.
+    </p>
+</noscript>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>

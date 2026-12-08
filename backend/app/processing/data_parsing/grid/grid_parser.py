@@ -5,19 +5,22 @@ import matplotlib.pyplot as plt
 from shapely import LineString, Point
 
 from app.config.base_paths import RAW_DATA_PATH
+from app.data_models.base_data_types import Coord2D
 from app.processing.caching.cache_helper import validate_cache, save_cache_hash, read_cached_files, \
     write_cached_files, dev_invalidate_cache_from_meta_file
-from app.processing.data_parsing import LOCALIZED_CRS
+from app.processing.data_matching.cleaned_building_types import CleanPlotData, CleanBuildingData
 from app.processing.data_parsing.grid.grid_cable_helper import simplify_cable_types
 from app.processing.data_parsing.grid.grid_geometry_categorization_helper import categorize_points, \
     categorize_lines
 from app.processing.data_parsing.grid.grid_graph_helper import create_fully_connected_graph
 from app.processing.data_parsing.grid.grid_parser_helper import read_all_grid_network_tables
-from app.processing.data_parsing.grid.grid_types.graph_types import GridEdge, Coord, GridNode, \
+from app.processing.data_parsing.grid.grid_types.graph_types import GridEdge, GridNode, \
     CableType
-from app.processing.data_parsing.plots.plot_types import BuildingData, PlotData
-from app.processing.graph_config import LV_TRANSFORMER_KEY, LV_DISTRIBUTION_KEY, LV_CONSUMER_KEY, LV_CONNECTION_KEY, \
+from app.processing.data_parsing.grid.grid_types.grid_config import LV_TRANSFORMER_KEY, LV_DISTRIBUTION_KEY, \
+    LV_CONSUMER_KEY, \
+    LV_CONNECTION_KEY, \
     LV_JUNCTION_KEY, LV_END_KEY
+from app.processing.geo_helper import LOCALIZED_CRS
 
 # Debug
 DEBUG_FLAG: bool = False
@@ -32,16 +35,14 @@ CACHE_NAME = "grid_data"
 FILE_NAME_LOCAL_GRID_NODES = 'grid_nodes'
 FILE_NAME_LOCAL_GRID_EDGES = 'grid_edges'
 FILE_NAME_LOCAL_GRID_CABLE_TYPES = 'grid_cable_types'
-FILE_NAME_LOCAL_GRID_NODE_TO_PLOT_MAP = 'grid_node_to_plot_map'
-FILE_NAME_LOCAL_GRID_NODE_TO_BUILDING_MAP = 'grid_node_to_buildings_map'
 
 # Constants for processing
 LV_LINE_HOUSE_PREFIX = "NSHA"
 
 
 def parse_grid_data(
-        plots: list[PlotData],
-        houses: list[BuildingData]
+        plots: list[CleanPlotData],
+        houses: list[CleanBuildingData]
 ) -> tuple[list[GridNode], list[GridEdge], list[CableType]]:
     all_points_gdf, all_lines_gdf, all_cable_types_df = read_all_grid_network_tables(
         [FIRST_GRID_SECTOR_NAME, SECOND_GRID_SECTOR_NAME]
@@ -81,12 +82,12 @@ def parse_grid_data(
 
         gdf_debug = gpd.GeoDataFrame(
             plots,
-            geometry="geometry",
+            geometry="model",
             crs=LOCALIZED_CRS
         )
         gdf_debug_2 = gpd.GeoDataFrame(
             houses,
-            geometry="geometry",
+            geometry=[house["model"]["geometry"] for house in houses],
             crs=LOCALIZED_CRS
         )
 
@@ -102,7 +103,7 @@ def parse_grid_data(
 
         for row in all_edges:
             new_edge_to_plot = {}
-            coords: list[Coord] = [all_points[a]["coord"] for a in row["node_ids"]]
+            coords: list[Coord2D] = [all_points[a]["coord"] for a in row["node_ids"]]
             new_edge_to_plot["geometry"] = LineString(coords)
             # new_edge_to_plot["cable_type"] = row["cable_type"]
             edge_data.append(new_edge_to_plot)
@@ -145,7 +146,7 @@ def parse_grid_data(
     return list(all_points.values()), all_edges, all_cable_types
 
 
-def load_grid(plots: list[PlotData], houses: list[BuildingData]) -> tuple[
+def load_grid(plots: list[CleanPlotData], houses: list[CleanBuildingData]) -> tuple[
     list[GridNode], list[GridEdge], list[CableType]]:
     # collect file names for path resolution
     raw_file_names: list[Path] = [FIRST_GRID_SECTOR_NAME, SECOND_GRID_SECTOR_NAME]
@@ -187,8 +188,8 @@ if __name__ == "__main__":
     # prepare plot data s we can debug with a background map
     data_store: DataStore = get_data_store()
     data_store.load_all()
-    curr_plots: list[PlotData] = data_store.plots_data
-    curr_houses: list[BuildingData] = data_store.building_data
+    curr_plots: list[CleanPlotData] = data_store.clean_plot_data
+    curr_houses: list[CleanBuildingData] = data_store.clean_building_data
 
     # dev_invalidate_cache_from_raw_file(RAW_DATA_PATH, first_grid_sector_name)
     dev_invalidate_cache_from_meta_file(CACHE_NAME)

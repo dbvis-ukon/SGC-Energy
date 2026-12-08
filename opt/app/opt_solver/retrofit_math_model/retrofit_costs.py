@@ -6,11 +6,14 @@ import copy
 
 pd.set_option("display.max_columns", None)
 
-from app.data_models.retrofit_model import *
+from app.data_models.retrofit_model import InputHouseData, HouseDataWithRefVal, HouseDataWithOutG, RetrofitData, \
+    RetrofitMeasureSelection, RetrofitParameters, MonthsData, Months, RetrofitCostsParameters, RetrofitMeasureCostData, \
+    RetrofitEffectiveCosts, RetrofitRawCostFunction, RetrofitCostsParametersABType, EnvelopeTransmission, \
+    EnvelopeBase
 from app.opt_solver.retrofit_math_model.retrofit_din_calc import use_retrofit_data, generated_energy_output_calc, reference_values_calc
-from app.opt_solver.retrofit_math_model.parameter_values.default_param_retrofit import get_retrofit_param
-from app.opt_solver.retrofit_math_model.parameter_values.test_houses import get_test_house,get_retrofit_data
-from app.config.base_paths import RETROFIT_PRINT_PATH
+from app.constants.retrofit_defaults import ENVELOPE_MEASURES
+from app.config.base_paths import DEBUG_RETROFIT_PATH
+from app.constants.units import VAT
 
 def sync_true_values(d1:dict, d2:dict) -> dict:
     for key, value in d1.items():
@@ -24,6 +27,14 @@ def sync_true_values(d1:dict, d2:dict) -> dict:
     return d2
 
 
+# Cost regression per m^2 at x (thickness in cm, window size or 1).
+def _regression(p: RetrofitCostsParametersABType, x: float) -> float:
+    if p.regr == "lin":
+        return p.a * x + p.b
+    if p.regr == "exp":
+        return p.a * x ** p.b
+    raise ValueError(f"Unknown regr type: {p.regr}")
+
 def calculate_costs_retrofit(hdata: HouseDataWithRefVal, rdata: RetrofitData, cparam: RetrofitCostsParameters) -> RetrofitMeasureCostData:
     house_data = hdata.model_dump()
     retrofit_data = rdata.model_dump()
@@ -31,33 +42,25 @@ def calculate_costs_retrofit(hdata: HouseDataWithRefVal, rdata: RetrofitData, cp
 
     rcosts_data = {"id": house_data["id"],"price_heat":costs_param["price_heat"] ,"envl": {}, "other": {}}
 
-    fac_i = costs_param["i_con"] / costs_param["i_con_2015"] * costs_param["i_loc"]
+    fac_i = costs_param["i_con"] / costs_param["i_con_2015"] * costs_param["i_loc"] / VAT  # gross -> net
     fac_i_acc = (1+costs_param["acc"]) * fac_i
 
 
-    # costs for roof: distinguish between pitched roof and horizontal roof
+    house_size = "SFH" if house_data["iwu_size"] in ["SFH", "TH"] else "MFH"
     for e in house_data["envl"].keys():
         rcosts_data["envl"][e] = {}
+        el = retrofit_data["envl"][e]
+        catalog = getattr(ENVELOPE_MEASURES, e)
 
-        loc = retrofit_data["envl"][e]["loc_ins"]
-        spec = retrofit_data["envl"][e]["spec"]
-        a = (costs_param["envl"][e][loc][spec]["a"]
-             if retrofit_data["envl"][e]["spec"] is not None else costs_param["envl"][e][loc]["a"])
-        b = (costs_param["envl"][e][loc][spec]["b"]
-             if retrofit_data["envl"][e]["spec"] is not None else costs_param["envl"][e][loc]["b"])
-        regr = (costs_param["envl"][e][loc][spec]["regr"]
-             if retrofit_data["envl"][e]["spec"] is not None else costs_param["envl"][e][loc]["regr"])
-        if e in ["roof", "ext_wall", "basem_wall", "floor"]:
-            x = retrofit_data["envl"][e]["d"] * 100
-        elif e in ["window"]:
-            x = house_data["envl"][e]["A"]["av"]
-        elif e in ["roof_window", "door"]:
-            x = 1
-
-        if regr == "lin":
-            costs_per_sqm_comp = (a * x + b) * fac_i_acc
-        elif regr == "exp":
-            costs_per_sqm_comp = (a * x**b) * fac_i_acc
+        if el["spec"]:
+            p = catalog[el["spec"]].costs
+            p = p[house_size] if isinstance(p, dict) else p
+            # window costs depend on the average window size
+            x = house_data["envl"][e]["A"]["av"] if e == "window" else 1
+            costs_per_sqm_comp = _regression(p, x) * fac_i_acc
+        else:
+            costs_per_sqm_comp = sum(_regression(catalog[m["spec"]].costs, m["d"] * 100)
+                                     for m in el["insulation"]) * fac_i_acc
 
         rcosts_data["envl"][e]["costs"] = costs_per_sqm_comp * house_data["envl"][e]["A"]["total"]
         rcosts_data["envl"][e]["costs_per_sqm"] = rcosts_data["envl"][e]["costs"]/house_data["A_living"]
@@ -70,7 +73,7 @@ def calculate_costs_retrofit(hdata: HouseDataWithRefVal, rdata: RetrofitData, cp
         b = costs_param["other"][k]["b"]
         regr = costs_param["other"][k]["regr"]
         i_ref_key = costs_param["other"][k].get("i_ref") or "i_con_2015"
-        fac_i_k = costs_param["i_con"] / costs_param[i_ref_key] * costs_param["i_loc"]
+        fac_i_k = costs_param["i_con"] / costs_param[i_ref_key] * costs_param["i_loc"] / VAT  # gross -> net
 
         if k in ["hydr"]:
             x = 1
@@ -89,23 +92,18 @@ def calculate_costs_retrofit(hdata: HouseDataWithRefVal, rdata: RetrofitData, cp
 
         rcosts_data["other"][k]["costs"] = rcosts_data["other"][k]["costs_per_sqm"] * house_data["A_living"]
 
-    for k in ["dh_install", "dh_connect", "hp_install"]:
-        p = costs_param[k]
-        i_ref_key = p.get("i_ref") or "i_con_2015"
-        fac_i_k = costs_param["i_con"] / costs_param[i_ref_key] * costs_param["i_loc"]
-        fac = (1 + costs_param["acc"]) * fac_i_k
-        costs_per_sqm = (p["a"] * house_data["A_living"] ** p["b"]) * fac
-        rcosts_data[k] = {
-            "costs_per_sqm": costs_per_sqm,
-            "costs": costs_per_sqm * house_data["A_living"]
-        }
-
     return RetrofitMeasureCostData(**rcosts_data)
 
-def calc_hp_install_phi(Phi_h_max_W: float, A_living: float, costs_param: dict) -> tuple[float, float]:
-    p = costs_param["hp_install_phi"]
-    fac = (1 + costs_param["acc"]) * costs_param["i_con"] / costs_param[p["i_ref"]] * costs_param["i_loc"]
-    costs = (p["a"] * (Phi_h_max_W / 1000.0) + p["b"]) * fac
+
+def calc_install_phi(Phi_h_max_W: float, A_living: float, p: dict) -> tuple[float, float]:
+    """Load-based installation cost for DH or HP. p must have a, b, regr."""
+    phi_kw = Phi_h_max_W / 1000.0
+    if p["regr"] == "exp":
+        costs = p["a"] * phi_kw ** p["b"]
+    elif p["regr"] == "lin":
+        costs = p["a"] * phi_kw + p["b"]
+    else:
+        raise ValueError(f"Unknown regr type: {p['regr']}")
     return costs, costs / A_living
 
 
@@ -115,6 +113,21 @@ def get_Q_outg_year(hdata: HouseDataWithRefVal, rdata: RetrofitData, rparam: Ret
     hdata_temp = generated_energy_output_calc(hdata_temp, rparam, mparam,
                                               sparam)
     return hdata_temp
+
+# Extract per-element transmission loss and shares from a calculated building.
+def extract_transmission(hdata: HouseDataWithOutG) -> EnvelopeTransmission:
+    H_T_FX = hdata.H_T_FX
+    envl = {}
+    for e in EnvelopeBase.model_fields:
+        el = getattr(hdata.envl, e)
+        if el.A.total <= 0:
+            envl[e] = None
+            continue
+        H_T = getattr(hdata.H_T_FX_envl, e)
+        envl[e] = {"U": el.U, "H_T": H_T, "share": H_T / H_T_FX if H_T_FX > 0 else 0}
+
+    return EnvelopeTransmission(envl=envl, H_T_FX=H_T_FX, H_T_TB=hdata.H_T_TB, U_TB=hdata.U_TB,
+                                share_TB=hdata.H_T_TB / H_T_FX if H_T_FX > 0 else 0)
 
 def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: RetrofitParameters, mparam: MonthsData,
                                 sparam: Months, cparam: RetrofitCostsParameters) -> RetrofitEffectiveCosts:
@@ -128,17 +141,25 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
     rmdata = {"old": rmdata_old_dict,
               "new": sync_true_values(copy.deepcopy(rmdata_old_dict), rmdata_new_dict)}
 
+    # measures that don't add to the "new" investment cost: already pre_applied (done before this
+    # scenario) or not selected in to_apply. Envelope keys plus "heating" as the h_peri/hydr proxy.
+    measures_ignored = [k for k, v in rmdata["old"]["envl"].items() if v]
+    measures_ignored.extend([k for k, v in rmdata["new"]["envl"].items() if not v])
+    if rmdata["old"]["other"]["h_peri"] and rmdata["old"]["other"]["hydr"]:
+        measures_ignored.append("heating")
+    if not rmdata["new"]["other"]["h_peri"] or not rmdata["new"]["other"]["hydr"]:
+        measures_ignored.append("heating")
+
     price_heat = rcosts_data["price_heat"]
     reffc_data = {"id": house_data["id"],
                   "name": house_data["name"],
                   "price_heat": price_heat,
                   "price_el": costs_param["price_el"],
                   "cop": costs_param["cop"],
-                  "dh_install": rcosts_data["dh_install"],
-                  "dh_connect": rcosts_data["dh_connect"],
-                  "hp_install": rcosts_data["hp_install"],
+                  "A_NFA": house_data["A_NFA"],
                   "envl": {},
-                  "other": {}}
+                  "other": {},
+                  "transmission": {}}
 
 
     for s in ["old", "new"]:
@@ -146,18 +167,22 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
         rm_data_temp = rmdata[s]
         rmdata_temp = RetrofitMeasureSelection(**rm_data_temp)
         result_temp = get_Q_outg_year(hdata, rdata, rparam, mparam, sparam, rmdata_temp)
+        reffc_data["transmission"][s] = extract_transmission(result_temp)
         Q_outg_year_temp = result_temp.Q_outg_year
         Q_outg_year_per_sqm_temp = result_temp.Q_outg_year_per_sqm
         Phi_h_max_temp = result_temp.Phi_h_max
-        hp_phi_costs_temp, hp_phi_costs_per_sqm_temp = calc_hp_install_phi(Phi_h_max_temp, house_data["A_living"], costs_param)
+        hp_phi_costs_temp, hp_phi_costs_per_sqm_temp = calc_install_phi(Phi_h_max_temp, house_data["A_living"], costs_param["hp_install_phi"])
+        dh_phi_costs_temp, dh_phi_costs_per_sqm_temp = calc_install_phi(Phi_h_max_temp, house_data["A_living"], costs_param["dh_install_phi"])
         if s == "old":
             reffc_data["Q_el_b_year"] = result_temp.Q_el_b_year
             reffc_data["Q_el_b_year_per_sqm"] = result_temp.Q_el_b_year_per_sqm
 
-        costs_per_sqm = (sum(rcosts_data["envl"][e]["costs_per_sqm"] for e in rcosts_data["envl"].keys()) +
-                         sum(rcosts_data["other"][o]["costs_per_sqm"] for o in rcosts_data["other"].keys())) if b else 0
-        costs_total = (sum(rcosts_data["envl"][e]["costs"] for e in rcosts_data["envl"].keys()) +
-                       sum(rcosts_data["other"][o]["costs"] for o in rcosts_data["other"].keys())) if b else 0
+        # selected measures only, without fix costs (as in the merit-order loop)
+        heating_selected = "heating" not in measures_ignored
+        costs_per_sqm = (sum(rcosts_data["envl"][e]["costs_per_sqm"] for e in rcosts_data["envl"].keys() if e not in measures_ignored) +
+                         sum(rcosts_data["other"][o]["costs_per_sqm"] for o in ("h_peri", "hydr") if heating_selected)) if b else 0
+        costs_total = (sum(rcosts_data["envl"][e]["costs"] for e in rcosts_data["envl"].keys() if e not in measures_ignored) +
+                       sum(rcosts_data["other"][o]["costs"] for o in ("h_peri", "hydr") if heating_selected)) if b else 0
 
         reffc_data[s] = {"Q_outg_year": Q_outg_year_temp,
                         "Q_outg_year_per_sqm": Q_outg_year_per_sqm_temp,
@@ -168,10 +193,14 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
                                                          "Q_outg_year_per_sqm"] - Q_outg_year_per_sqm_temp if b else 0,
                         "costs_per_sqm": costs_per_sqm,
                         "costs_total": costs_total,
-                        "eff_savings_per_euro": (reffc_data["old"]["Q_outg_year"] - Q_outg_year_temp) / costs_total if b else math.inf,
+                        "eff_savings_per_euro": ((reffc_data["old"]["Q_outg_year"] - Q_outg_year_temp) / costs_total
+                                                  if costs_total > 0 else 0) if b else math.inf,
                         "hp_install_phi_costs": hp_phi_costs_temp,
                         "hp_install_phi_costs_per_sqm": hp_phi_costs_per_sqm_temp,
                         "savings_hp_install_phi_costs": reffc_data["old"]["hp_install_phi_costs"] - hp_phi_costs_temp if b else 0,
+                        "dh_install_phi_costs": dh_phi_costs_temp,
+                        "dh_install_phi_costs_per_sqm": dh_phi_costs_per_sqm_temp,
+                        "savings_dh_install_phi_costs": reffc_data["old"]["dh_install_phi_costs"] - dh_phi_costs_temp if b else 0,
                         }
 
     rm_data_m = copy.deepcopy(rmdata["old"])
@@ -183,23 +212,20 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
                                     + rcosts_data["other"]["scaff"]["costs_per_sqm"])
     reffc_data["fix"]["costs_total"] = reffc_data["fix"]["costs_per_sqm"] * house_data["A_living"]
     reffc_data["fix"]["eff_savings_per_euro"] = math.inf
+    reffc_data["fix_costs"] = {k: rcosts_data["other"][k]["costs"] for k in ("archi", "cons", "scaff")}
+    reffc_data["fix_costs"]["total"] = reffc_data["fix"]["costs_total"]
 
-    measures = list(rcosts_data["envl"].keys())
+    measures = [e for e in rcosts_data["envl"] if house_data["envl"][e]["A"]["total"] > 0]
     measures.append("heating")
-    measures_ignored = [k for k,v in rmdata["old"]["envl"].items() if v]
-    measures_ignored.extend([k for k, v in rmdata["new"]["envl"].items() if not v])
-    if rmdata["old"]["other"]["h_peri"] and rmdata["old"]["other"]["h_peri"]:
-        measures_ignored.append("heating")
-    if not rmdata["new"]["other"]["h_peri"] or not rmdata["new"]["other"]["h_peri"]:
-        measures_ignored.append("heating")
 
     Q_outg_year_orig = reffc_data["old"]["Q_outg_year"]
     Q_outg_year_per_sqm_orig = reffc_data["old"]["Q_outg_year_per_sqm"]
     Phi_h_max_orig = reffc_data["old"]["Phi_h_max"]
     hp_phi_costs_orig = reffc_data["old"]["hp_install_phi_costs"]
+    dh_phi_costs_orig = reffc_data["old"]["dh_install_phi_costs"]
     k = 0
     while measures:
-        measures_eff = {"eff":{},"Q_outg_year":{}, "Q_outg_year_per_sqm":{}, "Phi_h_max": {}, "savings_Phi_h_max": {}, "costs_per_sqm": {}, "costs_total": {}, "hp_install_phi_costs": {}, "hp_install_phi_costs_per_sqm": {}, "savings_hp_install_phi_costs": {}}
+        measures_eff = {"eff":{},"Q_outg_year":{}, "Q_outg_year_per_sqm":{}, "Phi_h_max": {}, "savings_Phi_h_max": {}, "costs_per_sqm": {}, "costs_total": {}, "hp_install_phi_costs": {}, "hp_install_phi_costs_per_sqm": {}, "savings_hp_install_phi_costs": {}, "dh_install_phi_costs": {}, "dh_install_phi_costs_per_sqm": {}, "savings_dh_install_phi_costs": {}}
         for m in measures:
             flag_env = False
             if m in rcosts_data["envl"].keys():
@@ -225,7 +251,8 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
             Q_outg_year_m = result_m.Q_outg_year
             Q_outg_year_per_sqm_m = result_m.Q_outg_year_per_sqm
             Phi_h_max_m = result_m.Phi_h_max
-            hp_phi_costs_m, hp_phi_costs_per_sqm_m = calc_hp_install_phi(Phi_h_max_m, house_data["A_living"], costs_param)
+            hp_phi_costs_m, hp_phi_costs_per_sqm_m = calc_install_phi(Phi_h_max_m, house_data["A_living"], costs_param["hp_install_phi"])
+            dh_phi_costs_m, dh_phi_costs_per_sqm_m = calc_install_phi(Phi_h_max_m, house_data["A_living"], costs_param["dh_install_phi"])
             # fix costs in separate part
             # if k == 0:
             #     costs_per_sqm_m += (rcosts_data["other"]["cons"]["costs_per_sqm"]
@@ -242,6 +269,9 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
             measures_eff["hp_install_phi_costs"][m] = hp_phi_costs_m
             measures_eff["hp_install_phi_costs_per_sqm"][m] = hp_phi_costs_per_sqm_m
             measures_eff["savings_hp_install_phi_costs"][m] = hp_phi_costs_orig - hp_phi_costs_m
+            measures_eff["dh_install_phi_costs"][m] = dh_phi_costs_m
+            measures_eff["dh_install_phi_costs_per_sqm"][m] = dh_phi_costs_per_sqm_m
+            measures_eff["savings_dh_install_phi_costs"][m] = dh_phi_costs_orig - dh_phi_costs_m
 
             if flag_env:
                 rm_data_m["envl"][m] = rmdata["old"]["envl"][m]
@@ -264,7 +294,10 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
                         "eff_savings_per_euro": measures_eff["eff"][m_eff],
                         "hp_install_phi_costs": measures_eff["hp_install_phi_costs"][m_eff],
                         "hp_install_phi_costs_per_sqm": measures_eff["hp_install_phi_costs_per_sqm"][m_eff],
-                        "savings_hp_install_phi_costs": measures_eff["savings_hp_install_phi_costs"][m_eff]}
+                        "savings_hp_install_phi_costs": measures_eff["savings_hp_install_phi_costs"][m_eff],
+                        "dh_install_phi_costs": measures_eff["dh_install_phi_costs"][m_eff],
+                        "dh_install_phi_costs_per_sqm": measures_eff["dh_install_phi_costs_per_sqm"][m_eff],
+                        "savings_dh_install_phi_costs": measures_eff["savings_dh_install_phi_costs"][m_eff]}
 
         if m_eff in rcosts_data["envl"].keys():
             reffc_data["envl"][m_eff] = d_m_eff
@@ -280,15 +313,24 @@ def calculate_eff_costs(hdata: InputHouseData, rdata: RetrofitData, rparam: Retr
         Q_outg_year_per_sqm_orig = measures_eff["Q_outg_year_per_sqm"][m_eff]
         Phi_h_max_orig = measures_eff["Phi_h_max"][m_eff]
         hp_phi_costs_orig = measures_eff["hp_install_phi_costs"][m_eff]
+        dh_phi_costs_orig = measures_eff["dh_install_phi_costs"][m_eff]
         k += 1
 
+    for e in rcosts_data["envl"]:
+        reffc_data["envl"].setdefault(e, None)
     return RetrofitEffectiveCosts(**reffc_data)
 
+# Divide costs by savings; 0/0 -> 0, x/0 -> None (never amortizes).
+def _amortization(costs: pd.Series, savings: pd.Series) -> pd.Series:
+    ratio = (costs / savings).fillna(0)
+    return ratio.astype(object).where(~ratio.isin([math.inf, -math.inf]), None)
+
 def build_raw_cost_func(rfcdata:RetrofitEffectiveCosts, print_fig:bool = False,
-                        path:Path = RETROFIT_PRINT_PATH) -> RetrofitRawCostFunction:
+                        path:Path = DEBUG_RETROFIT_PATH) -> RetrofitRawCostFunction:
     reffc_data = rfcdata.model_dump()
 
-    df_cost_func = pd.DataFrame.from_dict(reffc_data["envl"], orient="index")
+    envl_active = {e: v for e, v in reffc_data["envl"].items() if v is not None}
+    df_cost_func = pd.DataFrame.from_dict(envl_active, orient="index")
     df_cost_func.loc["heating"] = reffc_data["other"]["h_peri"]
     df_cost_func.loc["old"] = reffc_data["old"]
     df_cost_func.loc["new"] = reffc_data["new"]
@@ -311,8 +353,8 @@ def build_raw_cost_func(rfcdata:RetrofitEffectiveCosts, print_fig:bool = False,
     df_cost_func["energy_costs_year_hp"] = df_cost_func["Q_outg_year"] * price_heat_hp
     df_cost_func["savings_energy_costs_year_dh"] = df_cost_func["savings_energy_year"] * reffc_data["price_heat"]
     df_cost_func["savings_energy_costs_year_hp"] = df_cost_func["savings_energy_year"] * price_heat_hp
-    df_cost_func["amortization_dh"] = (df_cost_func["costs_total"] / df_cost_func["savings_energy_costs_year_dh"]).fillna(0)
-    df_cost_func["amortization_hp"] = (df_cost_func["costs_total"] / df_cost_func["savings_energy_costs_year_hp"]).fillna(0)
+    df_cost_func["amortization_dh"] = _amortization(df_cost_func["costs_total"], df_cost_func["savings_energy_costs_year_dh"])
+    df_cost_func["amortization_hp"] = _amortization(df_cost_func["costs_total"], df_cost_func["savings_energy_costs_year_hp"])
 
     # save and delete new before cumulative costs
     costs_new = df_cost_func.loc["new"].to_dict()
@@ -328,21 +370,25 @@ def build_raw_cost_func(rfcdata:RetrofitEffectiveCosts, print_fig:bool = False,
     df_cost_func["savings_energy_costs_cumulative_year_dh"] = df_cost_func["savings_energy_costs_year_dh"].cumsum()
     df_cost_func["savings_energy_costs_cumulative_year_hp"] = df_cost_func["savings_energy_costs_year_hp"].cumsum()
     for c in ["cumulative_with_fix", "cumulative_no_fix"]:
-        df_cost_func["amortization_" + c + "_dh"] = (df_cost_func["costs_total_" + c] / df_cost_func["savings_energy_costs_cumulative_year_dh"]).fillna(0)
-        df_cost_func["amortization_" + c + "_hp"] = (df_cost_func["costs_total_" + c] / df_cost_func["savings_energy_costs_cumulative_year_hp"]).fillna(0)
+        df_cost_func["amortization_" + c + "_dh"] = _amortization(df_cost_func["costs_total_" + c], df_cost_func["savings_energy_costs_cumulative_year_dh"])
+        df_cost_func["amortization_" + c + "_hp"] = _amortization(df_cost_func["costs_total_" + c], df_cost_func["savings_energy_costs_cumulative_year_hp"])
 
 
     # build dict for type
+    raw = df_cost_func.to_dict(orient="index")
+    for e in reffc_data["envl"]:
+        raw.setdefault(e, None)
     rrawcf_data = {"id": reffc_data["id"], "name": reffc_data["name"],
                    "Q_el_b_year": reffc_data["Q_el_b_year"],
                    "Q_el_b_year_per_sqm": reffc_data["Q_el_b_year_per_sqm"],
-                   "dh_install": reffc_data["dh_install"],
-                   "dh_connect": reffc_data["dh_connect"],
-                   "hp_install": reffc_data["hp_install"],
-                   "raw": df_cost_func.to_dict(orient="index"),
-                   "new": costs_new}
+                   "A_NFA": reffc_data["A_NFA"],
+                   "raw": raw,
+                   "new": costs_new,
+                   "fix_costs": reffc_data["fix_costs"],
+                   "transmission": reffc_data["transmission"]}
 
     if print_fig:
+        path.mkdir(parents=True, exist_ok=True)
         has_cost_change = (df_cost_func["costs_total"] > 0) & (df_cost_func.index != "fix")
         has_energy_change = df_cost_func["savings_energy_year"] > 0
         df_plot = df_cost_func[has_cost_change | has_energy_change | (df_cost_func.index == "old")]
@@ -352,7 +398,8 @@ def build_raw_cost_func(rfcdata:RetrofitEffectiveCosts, print_fig:bool = False,
         y_load = df_plot["Phi_h_max"] / 1000.0  # W → kW
         x_load = df_plot["Phi_h_max"] / 1000.0  # W → kW
         y_hp_costs = df_plot["hp_install_phi_costs"]
-        _label_map = {"ext_wall": "ext. wall"}
+        y_dh_costs = df_plot["dh_install_phi_costs"]
+        _label_map = {"ext_wall": "ext. wall", "old": "initial"}
         xy_text = [_label_map.get(t, t) for t in df_plot.index]
 
         _id = reffc_data["id"]
@@ -362,9 +409,10 @@ def build_raw_cost_func(rfcdata:RetrofitEffectiveCosts, print_fig:bool = False,
 
         fig1, ax1 = plt.subplots(figsize=(6, 5))
         ax1.plot(x_values_keur, y_conspt, marker="o", linewidth=2, markersize=9)
-        ax1.set_xlabel("Cumulative retrofit costs (€ thousands)", fontsize=14)
-        ax1.set_ylabel("Annual heat demand (MWh)", fontsize=14)
+        ax1.set_xlabel("Cumulative retrofit costs in thousand €", fontsize=14)
+        ax1.set_ylabel("Annual heat demand in MWh/a", fontsize=14)
         ax1.tick_params(labelsize=14)
+        ax1.grid(True, alpha=0.3)
         ax1.margins(x=0.1, y=0.08)
         for i, (x, y, t) in enumerate(zip(x_values_keur, y_conspt, xy_text)):
             if i % 2 == 0:
@@ -377,9 +425,10 @@ def build_raw_cost_func(rfcdata:RetrofitEffectiveCosts, print_fig:bool = False,
 
         fig2, ax2 = plt.subplots(figsize=(6, 5))
         ax2.plot(x_values_keur, y_load, marker="o", color="tab:orange", linewidth=2, markersize=9)
-        ax2.set_xlabel("Cumulative retrofit costs (€ thousands)", fontsize=14)
-        ax2.set_ylabel("Peak heating load (kW)", fontsize=14)
+        ax2.set_xlabel("Cumulative retrofit costs in thousand €", fontsize=14)
+        ax2.set_ylabel("Peak heating load in kW", fontsize=14)
         ax2.tick_params(labelsize=14)
+        ax2.grid(True, alpha=0.3)
         ax2.margins(x=0.1, y=0.08)
         for i, (x, y, t) in enumerate(zip(x_values_keur, y_load, xy_text)):
             if i % 2 == 0:
@@ -392,42 +441,36 @@ def build_raw_cost_func(rfcdata:RetrofitEffectiveCosts, print_fig:bool = False,
 
         y_hp_costs_keur = y_hp_costs / 1000.0
         fig3, ax3 = plt.subplots(figsize=(6, 5))
-        ax3.plot(y_hp_costs_keur, x_load, marker="o", color="tab:green", linewidth=2, markersize=7)
-        ax3.set_xlabel("Heat pump installation costs (€ thousands)", fontsize=14)
-        ax3.set_ylabel("Peak heating load (kW)", fontsize=14)
+        ax3.plot(x_values_keur, y_hp_costs_keur, marker="o", color="tab:green", linewidth=2, markersize=9)
+        ax3.set_xlabel("Cumulative retrofit costs in thousand €", fontsize=14)
+        ax3.set_ylabel("HP installation costs in thousand €", fontsize=14)
         ax3.tick_params(labelsize=14)
-        ax3.margins(x=0.165, y=0.08)
-        ax3.invert_xaxis()
-        _anno_overrides3 = {
-            "window":  ( -7,  1, "right",  "center"),
-            "heating": ( 7,  1, "left",  "center"),
-            "door":    ( -7, -5, "right",  "center"),
-        }
-        for i, (x, y, t) in enumerate(zip(y_hp_costs_keur, x_load, xy_text)):
-            if t in _anno_overrides3:
-                ox, oy, ha, va = _anno_overrides3[t]
-            elif i % 2 == 0:
-                ox, oy, ha, va = 3, 3, "left", "bottom"
+        ax3.grid(True, alpha=0.3)
+        ax3.margins(x=0.1, y=0.08)
+        for i, (x, y, t) in enumerate(zip(x_values_keur, y_hp_costs_keur, xy_text)):
+            if i % 2 == 0:
+                ax3.annotate(t, xy=(x, y), xytext=(3, 3), textcoords="offset points", fontsize=12, ha="left", va="bottom")
             else:
-                ox, oy, ha, va = -3, -3, "right", "top"
-            ax3.annotate(t, xy=(x, y), xytext=(ox, oy), textcoords="offset points", fontsize=12, ha=ha, va=va)
+                ax3.annotate(t, xy=(x, y), xytext=(-3, -3), textcoords="offset points", fontsize=12, ha="right", va="top")
         fig3.tight_layout()
         fig3.savefig(path / Path(_prefix + "hp_installation.pdf"))
         plt.close(fig3)
 
+        y_dh_costs_keur = y_dh_costs / 1000.0
+        fig4, ax4 = plt.subplots(figsize=(6, 5))
+        ax4.plot(x_values_keur, y_dh_costs_keur, marker="o", color="tab:cyan", linewidth=2, markersize=9)
+        ax4.set_xlabel("Cumulative retrofit costs in thousand €", fontsize=14)
+        ax4.set_ylabel("DH installation costs in thousand €", fontsize=14)
+        ax4.tick_params(labelsize=14)
+        ax4.grid(True, alpha=0.3)
+        ax4.margins(x=0.1, y=0.08)
+        for i, (x, y, t) in enumerate(zip(x_values_keur, y_dh_costs_keur, xy_text)):
+            if i % 2 == 0:
+                ax4.annotate(t, xy=(x, y), xytext=(3, 3), textcoords="offset points", fontsize=12, ha="left", va="bottom")
+            else:
+                ax4.annotate(t, xy=(x, y), xytext=(-3, -3), textcoords="offset points", fontsize=12, ha="right", va="top")
+        fig4.tight_layout()
+        fig4.savefig(path / Path(_prefix + "dh_installation.pdf"))
+        plt.close(fig4)
+
     return RetrofitRawCostFunction(**rrawcf_data)
-
-if __name__ == "__main__":
-
-    hdata = get_test_house()
-    rparam,mparam,sparam,cparam = get_retrofit_param()
-    rdata = get_retrofit_data()
-    rfcdata = calculate_eff_costs(hdata, rdata, rparam, mparam, sparam, cparam)
-    rrcfdata = build_raw_cost_func(rfcdata, print_fig=True)
-
-    house_data = hdata.model_dump()
-    retrofit_data = rdata.model_dump()
-    costs_param = cparam.model_dump()
-    reffc_data = rfcdata.model_dump()
-    rrawcf_data = rrcfdata.model_dump()
-    print("test")

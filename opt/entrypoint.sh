@@ -12,27 +12,6 @@ sleep 3
 : "${WORKERS:=4}"
 : "${LOG_LEVEL:=info}"
 
-# Configurable via environment since we need to have the back end available to ourselves
-BACKEND_API_URL=${BACKEND_API_URL:-sgc-energy-backend:5001}
-API_ENDPOINT="/random-number"
-MAX_RETRIES=30
-WAIT_SECONDS=3
-
-echo "[entrypoint] Waiting for backend at http://${BACKEND_API_URL}${API_ENDPOINT}..."
-
-i=0
-until curl -sf "http://${BACKEND_API_URL}${API_ENDPOINT}" > /dev/null; do
-  i=$((i+1))
-  if [ "$i" -ge "$MAX_RETRIES" ]; then
-    echo "[entrypoint] Backend not available after $MAX_RETRIES retries. Exiting."
-    exit 1
-  fi
-  echo "[entrypoint] Backend not up yet... retry $i/$MAX_RETRIES"
-  sleep $WAIT_SECONDS
-done
-
-echo "[entrypoint] Backend is available. "
-
 if [ "$DEV_MODE" = "true" ]; then
   echo "[entrypoint] Development mode with hot reload..."
   # Helpful in Docker on some filesystems (optional):

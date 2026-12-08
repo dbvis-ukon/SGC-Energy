@@ -1,11 +1,12 @@
 import math
 from collections import defaultdict
 
+from app.data_models.base_data_types import NodeId_int, CoordToNodeMap, NodePairToEdgeMapType, EdgeId_int, NodePairIds, \
+    Coord2D, NodeAdjacencyMap
 from app.processing.data_parsing.grid.grid_geometry_categorization_helper import add_new_edge, add_new_node, \
     get_node_pair
 from app.processing.data_parsing.grid.grid_types.custom_STRtree import build_endpoint_index, Endpoint
-from app.processing.data_parsing.grid.grid_types.graph_types import NodeId_int, GridNode, PathSegmentKind, \
-    CoordToNodeMap, PathSegment, GridEdge, NodePairToEdgeMapType, NodePairIds, NodeAdjacencyMap, EdgeId_int, Coord
+from app.processing.data_parsing.grid.grid_types.graph_types import GridNode, PathSegment, GridEdge, PathSegmentKind
 
 
 def match_path_segment(all_points: dict[NodeId_int, GridNode],
@@ -114,7 +115,7 @@ def match_path_segment(all_points: dict[NodeId_int, GridNode],
     return all_points
 
 
-def euclidean_distance(a: Coord, b: Coord) -> float:
+def euclidean_distance(a: Coord2D, b: Coord2D) -> float:
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
 

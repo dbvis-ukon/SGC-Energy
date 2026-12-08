@@ -126,15 +126,20 @@ dmypy.json
 
 
 ##############################################################
-# Custom parts for the deployment
+# Custom parts for the repo
 
 # local cache
-/cache/*.meta.cache
+/cache/*
 
-# Ignore everything inside data as it gets a PVC mounted in the deployment (or manually added data for local dev)
-mount-data/*
-cache/*
+# local debug scripts
+/debug/
+
+# Ignore everything inside in mount-data, these get added manually for local dev
+/mount-data/raw_data/**
+
 
 # But keep the directory itself (so it exists in the repo) and a small README for documentation
-!mount-data/raw_data/README.md
 !cache/README.md
+!mount-data/raw_data/**/
+!mount-data/raw_data/**/README.md
+!mount-data/raw_data/README.md

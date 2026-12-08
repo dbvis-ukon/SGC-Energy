@@ -2,8 +2,8 @@ import os
 
 from fastapi import FastAPI
 
+from app.api.inbound.core_router import build_router
 from app.lifecycle.manager import app_lifecycle
-from app.api.routers.core_router import build_router
 
 ROOT_PATH = os.getenv("ROOT_PATH", "")
 

@@ -1,219 +1,100 @@
 from typing import Optional
 
-import geopandas as gpd
-from pyproj import Transformer
-
-from app.data_models.transport_types import BuildingTransportType, CleanPlotDataTransportType, \
-    CleanBuildingDataTransportType
-from app.processing.data_matching.plots.cleaned_building_types import CleanPlotData, CleanBuildingData
+from app.local_logging import PRINT_SUCC, PRINT_RESET
+from app.processing.data_graph_simplification.simple_street_types import StreetNode, StreetEdge, \
+    BuildingToStreetNodeLookup
+from app.processing.data_graph_simplification.simple_streets import load_simplified_street_network_data
+from app.processing.data_matching.building_helper.building_front import update_fronts
+from app.processing.data_matching.building_matching import load_plot_matched_data
+from app.processing.data_matching.cleaned_building_types import CleanPlotData, CleanBuildingData
+from app.processing.data_parsing.boundary.boundary_parser import load_boundary_data
+from app.processing.data_parsing.boundary.boundary_types import BaseBoundaryType, BoundaryData
+from app.processing.data_parsing.building_model.building_model_parser import load_3d_model_data
 from app.processing.data_parsing.building_model.building_model_types import SurfaceBuilding3DModelData
+from app.processing.data_parsing.grid.grid_parser import load_grid
 from app.processing.data_parsing.grid.grid_types.graph_types import GridEdge, GridNode, CableType
-from app.processing.data_parsing.house_spec.house_spec_types import HouseSpecType
+from app.processing.data_parsing.heat_demand.heat_demand_parser import load_heat_demand
+from app.processing.data_parsing.heat_demand.heat_demand_types import HeatDemandData
 from app.processing.data_parsing.osm.osm_graph_types import OSMNode, OSMEdge
+from app.processing.data_parsing.osm.osm_parser import load_osm_data
+from app.processing.data_parsing.photovoltaic_potential.pv_data_parser import load_pv_potential
+from app.processing.data_parsing.photovoltaic_potential.pv_data_types import PvPotentialData
+from app.processing.data_parsing.plots.plot_parser import load_plots
 from app.processing.data_parsing.plots.plot_types import PlotData, BuildingData, DistrictAreaUse
-from app.processing.store.geometry_helper import transform_plot_geom_for_transport, \
-    transform_building_geom_for_transport, transform_node_coord_for_transport, transform_area_use_geom_for_transport, \
-    transform_anchor_coord_for_transport, \
-    transform_clean_plot_geom_for_transport, transform_clean_buildings_for_transport
+from app.processing.data_parsing.tabula.tabula_parser import load_tabula
+from app.processing.data_parsing.tabula.tabula_types import TabulaBuildingData
 
 
 class DataStore:
     def __init__(self):
-        self.boundary: Optional[gpd.GeoDataFrame] = None
+        self.boundary: BoundaryData
 
         self.district_area_use: list[DistrictAreaUse] = []
         self.plots_data: list[PlotData] = []
-        self.building_data: list[BuildingData] = []
+        self.building_data: list[BuildingData] = []  # kinda obsolete because of the models, but we keep it
         self.building_models: list[SurfaceBuilding3DModelData] = []
 
-        self.house_specs: list[HouseSpecType] = []
+        self.heat_demand: list[HeatDemandData] = []
+        self.pv_potential: list[PvPotentialData] = []
+        self.tabula_data: list[TabulaBuildingData] = []
+
+        self.clean_plot_data: list[CleanPlotData] = []
+        self.clean_building_data: list[CleanBuildingData] = []
 
         self.osm_nodes: list[OSMNode] = []
         self.osm_edges: list[OSMEdge] = []
+
+        self.simple_street_nodes: list[StreetNode] = []
+        self.simple_street_edges: list[StreetEdge] = []
+        self.clean_building_to_simple_street_node: BuildingToStreetNodeLookup = {}
 
         self.grid_nodes: list[GridNode] = []
         self.grid_edges: list[GridEdge] = []
         self.grid_cable_types: list[CableType] = []
 
-        self.clean_plot_data: list[CleanPlotData] = []
-        self.clean_building_data: list[CleanBuildingData] = []
+    def load_all(self, quarter: Optional[BaseBoundaryType] = None):
+        self.boundary = load_boundary_data(quarter)
 
-        # Cached transport views (lazy)
-        self._district_area_use_transport: Optional[list[dict]] = None
-        self._plots_transport: Optional[list[dict]] = None
-        self._buildings_transport: Optional[list[dict]] = None
-        self._building_models_transport: Optional[BuildingTransportType] = None
-        self._grid_nodes_transport: Optional[list[dict]] = None
-        self._cleaned_plot_data_transport: Optional[list[CleanPlotDataTransportType]] = None
-        self._cleaned_building_data_transport: Optional[list[CleanBuildingDataTransportType]] = None
+        # Parsing just reads in the data and may limit/filter it to the current quarter
 
-        # helper
-        self._transformer = None
+        # Plot and Building-specific data
+        self.district_area_use, self.plots_data, self.building_data = load_plots(self.boundary)
 
-    def load_all(self):
-        print("[DataStore] no data loaded")
+        self.building_models = load_3d_model_data(self.boundary, self.plots_data, self.building_data)
 
-        # self.boundary = load_boundary_data()
-        #
-        # # Plot and Building data
-        # (self.district_area_use,
-        #  self.plots_data,
-        #  self.building_data) = load_plots(self.boundary)
-        #
-        # self.building_models = load_3d_model_data(self.boundary, self.plots_data, self.building_data)
-        #
-        # self.house_specs = load_house_specs()
-        #
-        # # Graph data
-        # (self.osm_nodes,
-        #  self.osm_edges) = load_osm_data(self.boundary, self.plots_data, self.building_data)
-        #
-        # (self.grid_nodes,
-        #  self.grid_edges,
-        #  self.grid_cable_types) = load_grid(self.plots_data, self.building_data)
-        #
-        # (self.clean_plot_data,
-        #  self.clean_building_data) = load_plot_matched_data(self.plots_data,
-        #                                                     self.building_data,
-        #                                                     self.building_models,
-        #                                                     self.house_specs)
-        #
-        # # Invalidate all cached projections after reload!
-        # self._district_area_use_transport = None
-        # self._plots_transport = None
-        # self._buildings_transport = None
-        # self._building_models_transport = None
-        # self._grid_nodes_transport = None
-        # self._cleaned_plot_data_transport = None
-        # self._cleaned_building_data_transport = None
-        #
-        # self._transformer = make_transformer(LOCALIZED_CRS, WGS84_CRS)
+        self.heat_demand = load_heat_demand()  # no boundary needed it's just a table with ALKIS ids
+        self.pv_potential = load_pv_potential(self.boundary)
+        self.tabula_data = load_tabula()  # no boundary needed, it's a typology table
 
-        # print(f"{PRINT_SUCC}[DataStore] Done loading data{PRINT_RESET}")
+        # here we now match all different sources to get clean outputs for the DB
+        (self.clean_plot_data,
+         self.clean_building_data) = load_plot_matched_data(self.plots_data,
+                                                            self.building_data,
+                                                            self.building_models,
+                                                            self.heat_demand,
+                                                            self.pv_potential)
 
-    # lazy accessors for http endpoints (project only on demand but cache the result here in the store!)
-    def get_area_use_for_transport(self, transformer: Transformer | None = None) -> list[dict]:
-        if transformer is None:
-            if self._transformer is None:
-                raise RuntimeError("No transformer available on DataStore")
-            transformer = self._transformer
+        # (Street-) Network data, same as before here we just parse/read
+        (self.osm_nodes,
+         self.osm_edges) = load_osm_data(self.boundary, self.clean_plot_data, self.clean_building_data)
 
-        # only use cache when using the default transformer
-        if transformer is self._transformer:
-            if self._district_area_use_transport is None:
-                # recalculate
-                self._district_area_use_transport = [transform_area_use_geom_for_transport(au, transformer)
-                                                     for au in self.district_area_use
-                                                     ]
-            return self._district_area_use_transport
+        self.clean_building_data = update_fronts(self.clean_building_data, self.osm_nodes, self.osm_edges)
 
-        # Non-default transformer -> no caching
-        return [transform_area_use_geom_for_transport(au, transformer) for au in self.district_area_use]
+        # Here we filter and retouch the network for further usage
+        (self.simple_street_nodes,
+         self.simple_street_edges,
+         self.clean_building_to_simple_street_node) = load_simplified_street_network_data(self.clean_plot_data,
+                                                                                          self.clean_building_data,
+                                                                                          self.osm_nodes,
+                                                                                          self.osm_edges)
 
-    def get_plots_for_transport(self, transformer: Transformer | None = None) -> list[dict]:
-        if transformer is None:
-            if self._transformer is None:
-                raise RuntimeError("No transformer available on DataStore")
-            transformer = self._transformer
+        # TODO: don't use this in future iterations as we are not guaranteed to have this data
+        # Grid data (special case)
+        (self.grid_nodes,
+         self.grid_edges,
+         self.grid_cable_types) = load_grid(self.clean_plot_data, self.clean_building_data)
 
-        # only use cache when using the default transformer
-        if transformer is self._transformer:
-            if self._plots_transport is None:
-                # recalculate
-                self._plots_transport = [transform_plot_geom_for_transport(p, transformer)
-                                         for p in self.plots_data
-                                         ]
-            return self._plots_transport
-
-        # Non-default transformer -> no caching
-        return [transform_plot_geom_for_transport(p, transformer) for p in self.plots_data]
-
-    def get_buildings_for_transport(self, transformer: Transformer | None = None) -> list[dict]:
-        if transformer is None:
-            if self._transformer is None:
-                raise RuntimeError("No transformer available on DataStore")
-            transformer = self._transformer
-
-        # only use cache when using the default transformer
-        if transformer is self._transformer:
-            if self._buildings_transport is None:
-                # recalculate
-                self._buildings_transport = [transform_building_geom_for_transport(b, transformer)
-                                             for b in self.building_data
-                                             ]
-            return self._buildings_transport
-
-        # Non-default transformer -> no caching
-        return [transform_building_geom_for_transport(b, transformer) for b in self.building_data]
-
-    def get_grid_nodes_for_transport(self, transformer: Transformer | None = None) -> list[dict]:
-        if transformer is None:
-            if self._transformer is None:
-                raise RuntimeError("No transformer available on DataStore")
-            transformer = self._transformer
-
-        # only use cache when using the default transformer
-        if transformer is self._transformer:
-            if self._grid_nodes_transport is None:
-                # recalculate
-                self._grid_nodes_transport = [transform_node_coord_for_transport(n, transformer)
-                                              for n in self.grid_nodes
-                                              ]
-            return self._grid_nodes_transport
-
-        # Non-default transformer -> no caching
-        return [transform_node_coord_for_transport(n, transformer) for n in self.grid_nodes]
-
-    def get_building_models_for_transport(self, transformer: Transformer | None = None) -> BuildingTransportType:
-        if transformer is None:
-            if self._transformer is None:
-                raise RuntimeError("No transformer available on DataStore")
-            transformer = self._transformer
-
-        # only use cache when using the default transformer
-        if transformer is self._transformer:
-            if self._building_models_transport is None:
-                # recalculate
-                self._building_models_transport = BuildingTransportType(
-                    building_models=[transform_anchor_coord_for_transport(b3d, transformer)
-                                     for b3d in self.building_models
-                                     ]
-                )
-            return self._building_models_transport
-
-        # Non-default transformer -> no caching
-        return BuildingTransportType(
-            building_models=[transform_anchor_coord_for_transport(b3d, transformer)
-                             for b3d in self.building_models
-                             ]
-        )
-
-    def get_cleaned_data_for_transport(
-            self,
-            transformer: Transformer | None = None
-    ) -> tuple[list[CleanPlotDataTransportType], list[CleanBuildingDataTransportType]]:
-        if transformer is None:
-            if self._transformer is None:
-                raise RuntimeError("No transformer available on DataStore")
-            transformer = self._transformer
-
-        if transformer is self._transformer:
-            if self._cleaned_plot_data_transport is None or transformer is not self._transformer:
-                # recalculate
-                self._cleaned_plot_data_transport = [transform_clean_plot_geom_for_transport(cp, transformer)
-                                                     for cp in self.clean_plot_data
-                                                     ]
-
-            if self._cleaned_building_data_transport is None or transformer is not self._transformer:
-                # recalculate
-                self._cleaned_building_data_transport = [transform_clean_buildings_for_transport(cb, transformer)
-                                                         for cb in self.clean_building_data
-                                                         ]
-            return self._cleaned_plot_data_transport, self._cleaned_building_data_transport
-
-        # Non-default transformer -> no caching
-        return [transform_clean_plot_geom_for_transport(cp, transformer) for cp in self.clean_plot_data], [
-            transform_clean_buildings_for_transport(cb, transformer) for cb in self.clean_building_data]
+        print(f"{PRINT_SUCC}[DataStore] Done parsing and loading data{PRINT_RESET}")
 
 
 # Hidden singleton instance

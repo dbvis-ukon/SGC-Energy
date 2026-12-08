@@ -4,9 +4,9 @@ from typing import Optional
 from shapely.geometry import Point, LineString
 from shapely.strtree import STRtree
 
+from app.data_models.base_data_types import NodeId_int, Coord2D
 from app.processing.data_parsing.grid.grid_geometry_categorization_helper import round_coords
-from app.processing.data_parsing.grid.grid_types.graph_types import PathSegment, Coord, \
-    NodeId_int, GridNode
+from app.processing.data_parsing.grid.grid_types.graph_types import GridNode, PathSegment
 
 
 def quantize_to_regular_bins(s_raw: float, line_length: float, snap_guard: float):
@@ -52,7 +52,7 @@ class Endpoint:
 @dataclass
 class CorridorHit:
     endpoint_idx: int  # index into endpoint_index.endpoints / .points / .available
-    attach_xy: Coord  # the point ON THE EDGE to connect to
+    attach_xy: Coord2D  # the point ON THE EDGE to connect to
     raw_distance: float  # distance from endpoint to the closest point on the line
     point_distance: float  # distance to the quantized point
     arc_length: float  # arc-length along edge from start
@@ -93,8 +93,8 @@ class EndpointIndex:
         Return all endpoints within epsilon of the segment, with the *foot* on the line.
         """
 
-        start_xy: Coord = all_points[start_node_id]["coord"]
-        end_xy: Coord = all_points[end_node_id]["coord"]
+        start_xy: Coord2D = all_points[start_node_id]["coord"]
+        end_xy: Coord2D = all_points[end_node_id]["coord"]
 
         line = LineString([start_xy, end_xy])
         full_line_length = line.length

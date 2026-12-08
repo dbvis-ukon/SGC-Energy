@@ -1,26 +1,25 @@
-from pathlib import Path
-
 import geopandas as gpd
-from matplotlib import pyplot as plt
-from shapely import Point, LineString
+from geopandas.sindex import SpatialIndex
 
-from app.config.base_paths import CACHE_PATH
 from app.processing.caching.cache_helper import validate_cache, read_cached_files, write_cached_files, save_cache_hash, \
     dev_invalidate_cache_from_meta_file
-from app.processing.data_graph_simplification.street_house_connection_helper import connect_houses
-from app.processing.data_graph_simplification.street_network_helper import street_color_map, manual_filter, \
-    dfs_renumber, simplify_street_network
-from app.processing.data_matching.plots.cleaned_building_types import CleanPlotData, CleanBuildingData
-from app.processing.data_parsing import LOCALIZED_CRS
+from app.processing.data_graph_simplification.graph_helper.graph_debug_draw import draw_current_network
+from app.processing.data_graph_simplification.house_connections.house_connection_helper import connect_houses
+from app.processing.data_graph_simplification.simple_street_types import StreetEdge, StreetNode
+from app.processing.data_graph_simplification.simplification.simplify_streets import simplify_street_network, \
+    prune_dead_ends
+from app.processing.data_matching.cleaned_building_types import CleanPlotData, CleanBuildingData
+from app.processing.data_parsing.grid.grid_types.graph_types import NodeId_int
 from app.processing.data_parsing.osm.osm_graph_types import OSMNode, OSMEdge
-from app.processing.data_parsing.osm.osm_parser import FILEPATH_LOCALIZED_OSM_EDGES, FILEPATH_LOCALIZED_OSM_NODES
-from app.processing.data_parsing.plots.plot_parser import FILE_NAME_LOCALIZED_PLOTS
+from app.processing.geo_helper import LOCALIZED_CRS
 
 # Debug
 DEBUG_FLAG: bool = False
 
 CACHE_NAME = "street_network_data"
-FILE_NAME_SIMPLE_STREETS = 'simple_streets'
+FILE_NAME_SIMPLE_STREET_NODES = 'simple_street_nodes'
+FILE_NAME_SIMPLE_STREET_EDGES = 'simple_street_edges'
+FILE_NAME_SIMPLE_STREET_BUILDING_MAP = 'simple_street_building_map'
 
 
 def create_simplified_street_network_data(
@@ -28,170 +27,60 @@ def create_simplified_street_network_data(
         building_data: list[CleanBuildingData],
         osm_nodes: list[OSMNode],
         osm_edges: list[OSMEdge]
-):
-    filtered_plots, filtered_nodes, filtered_streets, polygons, nodes_by_id = simplify_street_network(plots_data,
-                                                                                                      building_data,
-                                                                                                      osm_nodes,
-                                                                                                      osm_edges)
+) -> tuple[list[StreetNode], list[StreetEdge], dict[int, NodeId_int]]:
+    # filtered_plots = []
+    # for plot in plots_data:
+    #     if plot['meta']['use'] in WANTED_STREET_PLOT_TYPES:
+    #         filtered_plots.append(plot["model"])
 
-    filtered_nodes, filtered_streets = manual_filter(osm_nodes, osm_edges)
+    building_gdf = gpd.GeoDataFrame(
+        [{"id": b["id"], "geometry": b["model"]["geometry"]} for b in building_data],
+        geometry="geometry",
+        crs=LOCALIZED_CRS
+    )
+    building_spatial_index: SpatialIndex = building_gdf.sindex
+    building_geometries = building_gdf.geometry.values
 
-    filtered_nodes, filtered_streets, nodes_by_id = dfs_renumber(filtered_nodes, filtered_streets)
+    filtered_nodes, filtered_streets, nodes_by_id = simplify_street_network(
+        osm_nodes,
+        osm_edges,
+        building_spatial_index,
+        building_geometries,
+        plots_data,
+        building_data,
+    )
 
-    connect_houses(plots_data, building_data, filtered_nodes, filtered_streets, nodes_by_id)
+    # filtered_nodes, filtered_streets, nodes_by_id = smooth_street_network(
+    #     filtered_nodes,
+    #     filtered_streets,
+    #     nodes_by_id,
+    #     building_spatial_index,
+    # )
 
-    filtered_nodes, filtered_streets, nodes_by_id = dfs_renumber(filtered_nodes, filtered_streets)
+    # filtered_nodes, filtered_streets, nodes_by_id, _ = dfs_renumber(filtered_nodes, filtered_streets)
+
+    building_to_node, = connect_houses(plots_data, building_data, filtered_nodes, filtered_streets, nodes_by_id)
+
+    # prune dead ends
+    valid_dead_ends: set[NodeId_int] = set(building_to_node.values())
+    filtered_nodes, filtered_streets = prune_dead_ends(filtered_nodes, filtered_streets, valid_dead_ends)
+
+    # filtered_nodes, filtered_streets, nodes_by_id, _ = dfs_renumber(filtered_nodes, filtered_streets)
 
     # Debug view
     if DEBUG_FLAG:
+        print("Debug!")
 
-        gdf_debug_plots = gpd.GeoDataFrame(
+        draw_current_network(
             plots_data,
-            geometry=[d["model"] for d in plots_data],
-            crs=LOCALIZED_CRS
-        )
-
-        gdf_debug_buildings = gpd.GeoDataFrame(
             building_data,
-            geometry=[d["model"]["geometry"] for d in building_data],
-            crs=LOCALIZED_CRS
-        )
-
-        gdf_debug_filter_plots = gpd.GeoDataFrame(
-            geometry=filtered_plots,
-            crs=LOCALIZED_CRS
-        )
-
-        gdf_debug_cycles = gpd.GeoDataFrame(
-            polygons,
-            geometry=polygons,
-            crs=LOCALIZED_CRS
-        )
-
-        # house_points_gdf = gpd.GeoDataFrame(
-        #     new_nodes,
-        #     geometry=[Point(xy) for xy in [node["coord"] for node in new_nodes]],
-        #     crs=LOCALIZED_CRS,
-        # )
-        #
-        # side_house_points_gdf = gpd.GeoDataFrame(
-        #     new_side_nodes,
-        #     geometry=[Point(xy) for xy in [node["coord"] for node in new_side_nodes]],
-        #     crs=LOCALIZED_CRS,
-        # )
-
-        # prepare nodes and edges as gdf
-        nodes_gdf = gpd.GeoDataFrame(
             filtered_nodes,
-            geometry=[Point(xy) for xy in [node["coord"] for node in filtered_nodes]],
-            crs=LOCALIZED_CRS,
+            filtered_streets,
+            nodes_by_id,
         )
 
-        # prepare street edges as gdf:
-        edge_data = []
-
-        for row in filtered_streets:
-            coords = [nodes_by_id[a]["coord"] for a in row["node_ids"]]
-
-            edge_data.append({
-                "geometry": LineString(coords),
-                "type": row["type"],
-                "edge_id": row["edge_id"]  # optional but useful
-            })
-
-        streets_gdf = gpd.GeoDataFrame(
-            edge_data,
-            geometry="geometry",
-            crs=LOCALIZED_CRS
-        )
-
-        fig, ax = plt.subplots(figsize=(20, 20))
-
-        gdf_debug_plots.plot(
-            ax=ax,
-            color="green",
-            edgecolor="blue",
-            alpha=0.3
-        )
-
-        # for _, row in gdf_debug_plots.iterrows():
-        #     c = row.geometry.centroid
-        #     ax.annotate(
-        #         str(row["id"]),
-        #         xy=(c.x, c.y),
-        #         fontsize=6,
-        #         ha="center",
-        #         va="center",
-        #         color="black"
-        #     )
-
-        # gdf_debug_filter_plots.plot(
-        #     ax=ax,
-        #     color="green",
-        #     edgecolor="lightgreen",
-        #     alpha=0.3
-        # )
-        #
-        gdf_debug_buildings.plot(
-            ax=ax,
-            color="blue",
-            edgecolor="lightblue",
-            alpha=0.3
-        )
-        #
-        # gdf_debug_cycles.plot(
-        #     ax=ax,
-        #     color="red",
-        #     edgecolor="pink",
-        #     alpha=0.3
-        # )
-
-        for street_type, subset in streets_gdf.groupby("type"):
-            subset.plot(
-                ax=ax,
-                color=street_color_map.get(street_type, "grey"),
-                linewidth=1.5,
-                label=street_type
-            )
-
-        # Display edge IDs at the midpoint of each edge
-        for _, row in streets_gdf.iterrows():
-            midpoint = row.geometry.interpolate(0.5, normalized=True)
-            ax.annotate(
-                str(row["edge_id"]),
-                xy=(midpoint.x, midpoint.y),
-                fontsize=6,
-                ha="center",
-                va="center",
-                color="black"
-            )
-
-        ax.legend()
-
-        nodes_gdf.plot(
-            ax=ax,
-            color='red',
-            alpha=0.5,
-            markersize=30
-        )
-
-        # house_points_gdf.plot(
-        #     ax=ax,
-        #     color='blue',
-        #     alpha=0.5,
-        #     markersize=30
-        # )
-        #
-        # side_house_points_gdf.plot(
-        #     ax=ax,
-        #     color='violet',
-        #     alpha=0.5,
-        #     markersize=20
-        # )
-
-        plt.show()
-
-    return [0]
+    # return filtered_nodes, filtered_streets, building_to_node
+    return filtered_nodes, filtered_streets, building_to_node
 
 
 def load_simplified_street_network_data(
@@ -200,44 +89,41 @@ def load_simplified_street_network_data(
         osm_nodes: list[OSMNode],
         osm_edges: list[OSMEdge]
 ):
-    # As this is not from a raw datasource, we set the input to the cached files from the plots, BUT we don't read them.
-    # We use them to verify our cache, the data simply comes from the data store at this point in time.
-    raw_file_names: list[Path] = []
-    raw_file_idents = [FILE_NAME_LOCALIZED_PLOTS, FILEPATH_LOCALIZED_OSM_NODES, FILEPATH_LOCALIZED_OSM_EDGES]
-    raw_data_path = CACHE_PATH
+    # Derived data: no raw files. The cache is invalidated whenever the provided inputs change.
+    input_params = {
+        "plots_data": plots_data,
+        "building_data": building_data,
+        "osm_nodes": osm_nodes,
+        "osm_edges": osm_edges,
+    }
+    cache_file_names: list[str] = [FILE_NAME_SIMPLE_STREET_NODES,
+                                   FILE_NAME_SIMPLE_STREET_EDGES,
+                                   FILE_NAME_SIMPLE_STREET_BUILDING_MAP]
 
-    # extensions in order of preference
-    file_extensions = [".json", ".json.gz", ".csv", ".parquet"]
-
-    for name in raw_file_idents:
-        for ext in file_extensions:
-            candidate = CACHE_PATH / f"{name}{ext}"
-            if candidate.exists():
-                raw_file_names.append(candidate)
-                break
-        else:
-            raise FileNotFoundError(f"No cached file found for '{name}'")
-
-    cache_file_names: list[str] = [FILE_NAME_SIMPLE_STREETS]
-
-    # verify cache integrity and only load it when it's valid!
-    is_valid, new_hash, new_meta = validate_cache(CACHE_NAME, raw_data_path, raw_file_names, cache_file_names)
+    is_valid, new_hash, new_meta = validate_cache(
+        CACHE_NAME,
+        cache_data_filenames=cache_file_names,
+        input_params=input_params,
+        store_input_params=False,
+    )
     if is_valid:
         cached_data = read_cached_files(cache_file_names)
-
-        matched_plots = cached_data[FILE_NAME_SIMPLE_STREETS]
+        street_nodes = cached_data[FILE_NAME_SIMPLE_STREET_NODES]
+        street_edges = cached_data[FILE_NAME_SIMPLE_STREET_EDGES]
+        building_to_node = cached_data[FILE_NAME_SIMPLE_STREET_BUILDING_MAP]
     else:
-        matched_plots = create_simplified_street_network_data(plots_data, building_data, osm_nodes, osm_edges)
+        (street_nodes,
+         street_edges,
+         building_to_node) = create_simplified_street_network_data(plots_data, building_data, osm_nodes, osm_edges)
 
-        # Store to cache
         write_cached_files({
-            FILE_NAME_SIMPLE_STREETS: matched_plots,
+            FILE_NAME_SIMPLE_STREET_NODES: street_nodes,
+            FILE_NAME_SIMPLE_STREET_EDGES: street_edges,
+            FILE_NAME_SIMPLE_STREET_BUILDING_MAP: building_to_node,
         })
-
-        # only after storing the newly processed file do we set the cache flag file for future runs
         save_cache_hash(CACHE_NAME, new_hash, new_meta)
 
-    return matched_plots
+    return street_nodes, street_edges, building_to_node
 
 
 if __name__ == "__main__":
@@ -248,7 +134,7 @@ if __name__ == "__main__":
 
     # prepare plot data s we can debug with a background map
     data_store: DataStore = get_data_store()
-    data_store.load_all()
+    data_store.load_all({"name": "Stadelhofen", "idents": ["0102"]})
 
     curr_plots_data: list[CleanPlotData] = get_data_store().clean_plot_data
     curr_building_data: list[CleanBuildingData] = get_data_store().clean_building_data
@@ -258,6 +144,9 @@ if __name__ == "__main__":
     dev_invalidate_cache_from_meta_file(CACHE_NAME)
 
     start = time.time()
-    load_simplified_street_network_data(curr_plots_data, curr_building_data, curr_osm_nodes, curr_osm_edges)
+    street_nodes_new, street_edges_new, building_to_node_new = load_simplified_street_network_data(curr_plots_data,
+                                                                                                   curr_building_data,
+                                                                                                   curr_osm_nodes,
+                                                                                                   curr_osm_edges)
     end = time.time()
     print(f"Execution time: {end - start:.3f} seconds")

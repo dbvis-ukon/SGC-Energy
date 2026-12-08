@@ -1,0 +1,55 @@
+.badge--cluster {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background-color: #1f1d26A4;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+    color: white;
+    cursor: pointer;
+    /* keeps text crisp and stops the badge collapsing to nothing */
+    white-space: nowrap;
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.badge__header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* share caption under each icon */
+.badge-icon__label {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.badge__metrics {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+}
+
+.badge__metric {
+    display: flex;
+    gap: 3px;
+}
+
+.badge__metric-label {
+    opacity: 0.7;
+}
+
+/* fixed-width digits — values change without the badge jittering */
+.badge__metric-value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.icon--disabled {
+    --bolt-exterior-paint: #6B7280;
+    --bolt-interior-paint: #4B4F59;
+    --dh-exterior-paint: #6B7280;
+    --dh-interior-paint: #4B4F59;
+}

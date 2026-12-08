@@ -1,0 +1,75 @@
+/* in-app links and the project mail */
+.app-link {
+    color: #1677ff;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+/* hover rules set text-decoration explicitly, antd's a:hover would win otherwise */
+.app-link:hover {
+    color: #69b1ff;
+    text-decoration: none;
+}
+
+/* external links and other mail addresses */
+.ext-link,
+.ext-link--url {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color 0.15s ease;
+}
+
+.ext-link:hover,
+.ext-link--url:hover {
+    color: #C25964;
+    text-decoration: underline;
+}
+
+/* exceptions, see the Ext variants */
+
+/* full URLs on the sources page, may break anywhere */
+.ext-link--url {
+    word-break: break-all;
+}
+
+/* project name in the home page intro */
+.ext-link--highlight {
+    color: #C25964;
+    font-weight: 600;
+    text-decoration: none;
+    text-underline-offset: 3px;
+}
+
+.ext-link--highlight:hover {
+    text-decoration: underline;
+}
+
+/* data source names on the home page */
+.ext-link--heading {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.ext-link--heading:hover {
+    color: #C25964;
+    text-decoration: none;
+}
+
+/* partner logos in the imprint */
+.ext-link--image {
+    display: block;
+}
+
+/* map attribution on the dark glass bar */
+.ext-link--on-dark {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+
+.ext-link--on-dark:hover {
+    text-decoration: underline rgba(255, 255, 255, 0.35);
+}

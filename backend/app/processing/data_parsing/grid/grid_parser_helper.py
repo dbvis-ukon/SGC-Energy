@@ -8,7 +8,7 @@ from pandas import DataFrame
 from shapely import LineString, Point
 
 from app.config.base_paths import RAW_DATA_PATH
-from app.processing.data_parsing.geo_projections_config import WGS84_CRS, LOCALIZED_CRS
+from app.processing.geo_helper import LOCALIZED_CRS, WGS84_CRS
 
 
 # Custom parser for the Small World GIS

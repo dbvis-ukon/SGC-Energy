@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 900" fill="none">
+    <!-- network: edges -->
+    <g stroke="#B9C5D4" stroke-width="1.5">
+        <path d="M72 180 L203 250 L143 380 L286 430 L227 560"/>
+        <path d="M203 250 L346 210 L286 430"/>
+        <path d="M72 180 L48 320 L143 380"/>
+        <path d="M48 320 L107 500 L227 560"/>
+
+        <path d="M48 70 L179 90 L72 180"/>
+        <path d="M179 90 L203 250"/>
+        <path d="M179 90 L358 50 L346 210"/>
+        <path d="M358 50 L513 120 L346 210"/>
+        <path d="M513 120 L572 250 L453 320 L346 210"/>
+        <path d="M453 320 L286 430"/>
+        <path d="M572 250 L548 420 L453 320"/>
+        <path d="M548 420 L417 510 L286 430"/>
+        <path d="M417 510 L560 600 L548 420"/>
+        <path d="M417 510 L358 660 L227 560"/>
+        <path d="M560 600 L358 660"/>
+        <path d="M227 560 L179 680 L358 660"/>
+        <path d="M107 500 L48 620 L179 680"/>
+
+        <!-- towards the right network, same heights as its outgoing edges so they line up behind the column -->
+        <path d="M513 120 L620 130"/>
+        <path d="M572 250 L620 230"/>
+        <path d="M548 420 L620 450"/>
+        <path d="M560 600 L620 620"/>
+    </g>
+
+    <!-- network: nodes -->
+    <g fill="#F5F7FA" stroke="#A3B1C2" stroke-width="2">
+        <circle cx="48" cy="70" r="5"/>
+        <circle cx="179" cy="90" r="6"/>
+        <circle cx="358" cy="50" r="5"/>
+        <circle cx="72" cy="180" r="6"/>
+        <circle cx="346" cy="210" r="5"/>
+        <circle cx="572" cy="250" r="5"/>
+        <circle cx="48" cy="320" r="5"/>
+        <circle cx="143" cy="380" r="7"/>
+        <circle cx="286" cy="430" r="5"/>
+        <circle cx="548" cy="420" r="6"/>
+        <circle cx="107" cy="500" r="6"/>
+        <circle cx="227" cy="560" r="5"/>
+        <circle cx="560" cy="600" r="5"/>
+        <circle cx="48" cy="620" r="5"/>
+        <circle cx="358" cy="660" r="6"/>
+    </g>
+    <g fill="#C25964" opacity="0.95">
+        <circle cx="203" cy="250" r="7"/>
+        <circle cx="513" cy="120" r="6"/>
+        <circle cx="453" cy="320" r="7"/>
+        <circle cx="417" cy="510" r="6"/>
+        <circle cx="179" cy="680" r="6"/>
+    </g>
+
+    <!-- bridge -->
+
+    <path d="M90 804 H140 L150 858 H80 Z" fill="#A9B4C2"/>
+    <path d="M460 804 H510 L520 858 H450 Z" fill="#A9B4C2"/>
+    <path d="M0 780 H620 V806 H450 Q300 770 150 806 H0 Z" fill="#C3CCD8"/>
+
+    <!-- river and bank -->
+    <path d="M0 850 H400 Q376 875 382 900 H0 Z" fill="#BFD3EE"/>
+    <path d="M400 850 H620 V900 H382 Q376 875 400 850 Z" fill="#DCE7D7"/>
+    <!-- walkway: drawn past both ends of the bank and clipped to it, so the stroke ends follow the bank edges -->
+    <clipPath id="bank-clip">
+        <path d="M400 850 H620 V900 H382 Q376 875 400 850 Z"/>
+    </clipPath>
+    <path d="M433 835 Q420 875 426 915" stroke="#F5F7FA" stroke-width="14" clip-path="url(#bank-clip)"/>
+</svg>

@@ -1,63 +1,49 @@
 import {Layout as AntLayout} from "antd";
-import {useEffect} from "react";
 import HeaderMenu from "./component-ui/ui-layout/HeaderMenu.tsx";
 import MainFooter from "./component-ui/ui-layout/Footer.tsx";
-import {LayoutProvider, useLayout} from "./component-ui/flex-layout/flex-layout-context/LayoutManagerContext.tsx";
+import {LayoutProvider} from "./component-ui/flex-layout/flex-layout-context/LayoutManagerContext.tsx";
 import 'flexlayout-react/style/underline.css';
 import MainFlexLayout from "./component-ui/flex-layout/MainLayout.tsx";
-import {DataProvider} from "./data-handler-context/data-context.tsx";
-import {TranslationProvider} from "./translation-handler-context/translation-context.tsx";
-import {useTranslationContext} from "./translation-handler-context/translation-context.tsx";
+import {TranslationProvider} from "./translation-handler/translation-context.tsx";
+import {StaticDataProvider} from "./global-data-handler/StaticDataContextManager.tsx";
+import {SemanticScopeProvider} from "./global-data-handler/semantic-scope/SemanticScopeContextManager.tsx";
+import {BuildingDataProvider} from "./global-data-handler/BuildingDataContext.tsx";
+import {GraphNetworkDataProvider} from "./global-data-handler/GraphNetworkContextManager.tsx";
+import {FeatureFlagProvider} from "./global-data-handler/FeatureFlagContext.tsx";
+import {QuarterProvider} from "./global-data-handler/QuarterContext.tsx";
+import {RetrofitDataProvider} from "./global-data-handler/RetrofitDataContext.tsx";
+
 
 const {Content} = AntLayout;
 
-const TabNameSync = () => {
-    const {t, tl} = useTranslationContext();
-    const {changeName} = useLayout();
-
-    useEffect(() => {
-        changeName("0", t(tl.homepage.title));
-        changeName("1", t(tl.retroFitSelector.short_title));
-        changeName("2", t(tl.scenario.title));
-        changeName("3", t(tl.imprint.short_title));
-        changeName("4", t(tl.privacy_policy.title));
-    }, [t]);
-
-    return null;
-};
-
 function App() {
     return (
-        <div style={{
-            display: "flex",
-            flexDirection: "column",
-            transition: "min-height 0.5s ease-in-out",
-            minHeight: "100vh",
-            overflow: "hidden"
-        }}>
-            <div style={{
-                display: "flex",
-                flexDirection: "column",
-                flexGrow: 1,
-            }}>
-                <DataProvider>
-                    <TranslationProvider>
-                        <LayoutProvider>
-                            <TabNameSync/>
-                            <AntLayout style={{height: "100vh"}}>
-                                <HeaderMenu/>
-                                    <Content style={{padding: 0, overflow: "hidden"}}>
-                                        <div style={{height: "100%", position: "relative"}}>
-                                            <MainFlexLayout/>
-                                        </div>
+        <FeatureFlagProvider> {/* deployment flags from opt, e.g. the scenario lock on main */}
+        <StaticDataProvider> {/* static data we need for both larger Vis components to run */}
+            <SemanticScopeProvider> {/* Scope sits above all, everything below keys of scope */}
+                <QuarterProvider> {/* all stored quarters with outlines, for the quarter overview */}
+                <BuildingDataProvider> {/* Starts on quarterId change */}
+                    <GraphNetworkDataProvider> {/* same ^^ */}
+                    <RetrofitDataProvider> {/* follows the map quarter, switchable in the calculator */}
+                        <TranslationProvider>
+                            <LayoutProvider> {/* needs the translation context for the tab titles */}
+                                <AntLayout style={{height: "100vh"}}>
+                                    <HeaderMenu/>
+                                    {/* FlexLayout fills its nearest positioned parent, Content gets its size from the flex column */}
+                                    <Content style={{position: "relative"}}>
+                                        <MainFlexLayout/>
                                     </Content>
-                                <MainFooter/>
-                            </AntLayout>
-                        </LayoutProvider>
-                    </TranslationProvider>
-                </DataProvider>
-            </div>
-        </div>
+                                    <MainFooter/>
+                                </AntLayout>
+                            </LayoutProvider>
+                        </TranslationProvider>
+                    </RetrofitDataProvider>
+                    </GraphNetworkDataProvider>
+                </BuildingDataProvider>
+                </QuarterProvider>
+            </SemanticScopeProvider>
+        </StaticDataProvider>
+        </FeatureFlagProvider>
     )
 }
 

@@ -48,13 +48,8 @@ export const getRandomNumber = async (
 
         // Extract and return the response data
         return response.data;
-    } catch (error: unknown) {
-        // Handle errors and rethrow for calling code to handle if needed
-        if (axios.isAxiosError(error)) {
-            throw new Error(`Axios error: ${error.response?.data?.message || error.message}`);
-        } else {
-            throw new Error('An unknown error occurred');
-        }
+    } catch (error) {
+        throw new Error(getErrorMessage(error), {cause: error});
     }
 };
 
@@ -70,13 +65,8 @@ export const getTunneledRandomNumber = async (): Promise<RandomNumberResponse> =
 
         // Extract and return the response data
         return response.data;
-    } catch (error: unknown) {
-        // Handle errors and rethrow for calling code to handle if needed
-        if (axios.isAxiosError(error)) {
-            throw new Error(`Axios error: ${error.response?.data?.message || error.message}`);
-        } else {
-            throw new Error('An unknown error occurred');
-        }
+    } catch (error) {
+        throw new Error(getErrorMessage(error), {cause: error});
     }
 };
 

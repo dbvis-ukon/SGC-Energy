@@ -1,0 +1,121 @@
+/* text + icon on one line, icon never wraps onto its own line */
+.info-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+}
+
+/* colors per variant, shared by icon and underlined term */
+.info-icon-btn,
+.info-term {
+    --info-color: #9CA3AF;
+    --info-hover: #C25964;
+}
+
+.info-icon-btn--warning,
+.info-term--warning {
+    --info-color: #D97706;
+    --info-hover: #B45309;
+}
+
+.info-icon-btn:focus-visible,
+.info-term:focus-visible {
+    outline: 2px solid var(--info-hover);
+    outline-offset: 2px;
+}
+
+.info-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--info-color);
+    font-size: 0.9em;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 50%;
+    transition: color 0.15s ease;
+}
+
+.info-icon-btn:hover,
+.info-icon-btn[aria-expanded="true"] {
+    color: var(--info-hover);
+}
+
+.info-term {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    cursor: help;
+    text-decoration: underline dotted var(--info-color);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.15s ease;
+}
+
+.info-term:hover,
+.info-term[aria-expanded="true"] {
+    text-decoration-color: var(--info-hover);
+}
+
+/* pop-up */
+.info-popover-title,
+.info-popover-body {
+    max-width: 300px;
+}
+
+.info-popover-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+}
+
+.info-popover-heading .anticon {
+    color: #9CA3AF;
+}
+
+.info-popover-heading--warning .anticon {
+    color: #D97706;
+}
+
+.info-popover-body {
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: #4B5563;
+}
+
+.info-popover-body p {
+    margin: 0 0 0.5rem;
+}
+
+.info-popover-body p:last-child {
+    margin-bottom: 0;
+}
+
+.info-popover-body ul {
+    margin: 0 0 0.5rem;
+    padding-left: 1.2rem;
+}
+
+.info-popover-back {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+    margin-bottom: 0.25rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #9CA3AF;
+    font-size: 0.75rem;
+    font-weight: normal;
+    cursor: pointer;
+}
+
+.info-popover-back:hover {
+    color: #C25964;
+}

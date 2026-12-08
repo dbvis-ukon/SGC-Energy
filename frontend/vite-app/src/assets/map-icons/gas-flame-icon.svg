@@ -1,0 +1,36 @@
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision">
+    <defs>
+        <!-- Outer flame: cool blue body -->
+        <radialGradient id="gasFlameGradient" cx="45%" cy="85%" r="85%">
+            <stop offset="0%" stop-color="#E8FBFF"/>
+            <stop offset="10%" stop-color="#BEEFFF"/>
+            <stop offset="45%" stop-color="#4FC3F7"/>
+            <stop offset="80%" stop-color="#1E88E5"/>
+            <stop offset="100%" stop-color="#0D47A1"/>
+        </radialGradient>
+        <!-- Inner cone: hottest part -->
+        <radialGradient id="gasCoreGradient" cx="50%" cy="72%" r="72%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="85%" stop-color="#E8FBFF"/>
+            <stop offset="100%" stop-color="#8ADEFF"/>
+        </radialGradient>
+    </defs>
+    <g transform="translate(5.11, 2) scale(0.16276)">
+
+        <!-- Outer flame -->
+        <g transform="translate(-10, 3) rotate(-7)">
+            <path fill="url(#gasFlameGradient)"
+                  d="M34.96,0C52.49,41.94-1.6,42.08,0.04,85.44c1.11,29.32,21.19,40.03,41.5,36.92L43.42,122.04
+             c20.41-3.97,40.47-21.74,41.23-48.49c-1.87-17.91-17.73-22.85-9.22-41.86c-10.91,0.71-13.54,6.57-13.51,19.47
+             C63.26,67.73,35.3,65.26,49.95,45C62.55,27.59,50.16,9.69,34.96,0Z"/>
+        </g>
+
+        <!-- Inner cone -->
+        <g transform="translate(-4,-2)">
+            <path fill="url(#gasCoreGradient)"
+                  d="M41.54,122.36c-0.59-0.43-1.18-0.9-1.75-1.37c-6.24-5.22-9.35-11.89-9.35-20.71
+             c0-17.59,17.09-14.11,10.15-33.31l0.08,0.03l-0.02-0.03c1.6,1.02,3.01,2.04,4.25,3.09
+             c6.98,5.89,11.31,16.22,8.69,26.06c-3.07,11.47-14.68,11.23-10.17,25.92Z"/>
+        </g>
+    </g>
+</svg>

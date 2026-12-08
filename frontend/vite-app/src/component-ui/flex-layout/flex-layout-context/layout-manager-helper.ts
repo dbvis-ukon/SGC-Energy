@@ -1,4 +1,5 @@
-import {Actions, IJsonModel, IJsonRowNode, IJsonTabNode, IJsonTabSetNode, Model, TabSetNode} from "flexlayout-react";
+import {IJsonModel, IJsonTabNode, Model, Node, TabNode, TabSetNode} from "flexlayout-react";
+import {INITIAL_TABS, LayoutTab} from "./layout-tabs.ts";
 
 
 /**
@@ -6,7 +7,7 @@ import {Actions, IJsonModel, IJsonRowNode, IJsonTabNode, IJsonTabSetNode, Model,
  * @param newName
  * @param component
  */
-export const createNewNode = (newName: string, component: string = "default"): IJsonTabNode => {
+export const createNewNode = (newName: string, component: LayoutTab): IJsonTabNode => {
     return {
         // define new node
         type: 'tab',
@@ -17,54 +18,43 @@ export const createNewNode = (newName: string, component: string = "default"): I
 
 
 /**
- * Function to crawl through the tabs to find the Node with the matching ID (recursively)
- * @param root - The current starting point from which to traverse the subtrees.
- * @param id - The ID of the node to find.
+ * Finds the tab node rendering the given LayoutTab. Initial tabs are found by id directly,
+ * dynamically added ones (random id) by their component type, first match wins.
+ * @param layoutModel
+ * @param tab
  */
-export const findNodeById = (root: IJsonRowNode | IJsonTabSetNode | IJsonTabNode, id: string): IJsonTabNode | null => {
-    // Check if the current node is the one we're looking for
-    if (root.id === id) {
-        return root;
+export const findTabNode = (layoutModel: Model, tab: LayoutTab): TabNode | undefined => {
+    const byId = layoutModel.getNodeById(tab);
+    if (byId instanceof TabNode) {
+        return byId;
     }
 
-    // If the current node has children, search them recursively
-    if ('children' in root && root.children) {
-        for (const child of root.children) {
-            const found = findNodeById(child, id);
-            if (found) {
-                return found;
-            }
+    let found: TabNode | undefined;
+    layoutModel.visitNodes((node: Node) => {
+        if (!found && node instanceof TabNode && node.getComponent() === tab) {
+            found = node;
         }
-    }
-
-    // Node not found in this subtree
-    return null;
+    });
+    return found;
 }
 
 
 /**
  * Function which returns the active tabset-node safely, meaning even if the flexlayout isn't in focus.
- * Regularly this uses the built-in function but checks if that is invalid and otherwise returns the first tabset it finds.
+ * Falls back to the first tabset, which must exist for the model to be valid.
  * @param layoutModel
  */
-export const getActiveTabsetSafe = (layoutModel: Model): TabSetNode => {
-    let activeTabset = layoutModel.getActiveTabset();
-    if (!activeTabset) {
-        // Find the first tabset in the model
-        const firstTabsetID = (layoutModel.getFirstTabSet()).getId()
-        //layoutModel.getRoot().getChildren().find(node => node.getType() === "tabset").getId();
-
-        // set it as active, although this is async and won't be in time to do "getActiveTabset()" immediately after
-        layoutModel.doAction(Actions.setActiveTabset(firstTabsetID));
-
-        // so we just return the first found tabset, which must exist for the model to be valid.
-        activeTabset = layoutModel.getNodeById(firstTabsetID) as TabSetNode;
-    }
-    return activeTabset
+export const getActiveTabsetSafe = (layoutModel: Model): TabSetNode | undefined => {
+    return layoutModel.getActiveTabset() ?? layoutModel.getFirstTabSet();
 }
 
 
-export const initialLayout: IJsonModel = {
+/**
+ * Builds the initial layout from INITIAL_TABS, with the tab names already translated
+ * so the first paint doesn't show raw translation paths.
+ * @param translate - resolves the tab title paths (the `t` of the translation context)
+ */
+export const buildInitialLayout = (translate: (path: typeof INITIAL_TABS[number]["title"]) => string): IJsonModel => ({
     global: {
         tabEnablePopout: false,
         tabSetMinWidth: 300,
@@ -84,54 +74,14 @@ export const initialLayout: IJsonModel = {
             {
                 type: "tabset",
                 weight: 70,
-                children: [
-                    {
-                        type: "tab",
-                        id: "0",
-                        name: "Home",
-                        component: "home",
-                    },
-                    {
-                        type: "tab",
-                        id: "1",
-                        name: "Sanierungsrechner",
-                        component: "retrofit-calculator",
-                    },
-                    {
-                        type: "tab",
-                        id: "2",
-                        name: "Szenarienkarte",
-                        component: "map-scenario-vis",
-                    },
-                    {
-                        type: "tab",
-                        id: "3",
-                        name: "Impressum",
-                        component: "imprint",
-                    },
-                    {
-                        type: "tab",
-                        id: "4",
-                        name: "Datenschutzerklärung",
-                        component: "privacy-policy",
-                    },
-                    // {
-                    //     type: "tab",
-                    //     id: "-1"
-                    //     name: "Debug Component",
-                    //     component: "debug",
-                    // },
-                    // {
-                    //     type: "tab",
-                    //     id: "-2"
-                    //     name: "Inspektor Karte",
-                    //     component: "map-inspector-vis",
-                    // },
-                ],
+                children: INITIAL_TABS.map(({tab, title}): IJsonTabNode => ({
+                    type: "tab",
+                    id: tab,
+                    name: translate(title),
+                    component: tab,
+                })),
                 "active": true
             }
         ],
     },
-};
-
-
+});

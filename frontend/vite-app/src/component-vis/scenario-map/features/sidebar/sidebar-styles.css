@@ -1,0 +1,222 @@
+.scenario-map-sidebar-wrapper {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    padding: 16px 10px 0 10px;
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    overflow-x: hidden;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+    /* vertical scrolling stays with the browser, horizontal touch moves go to the swipe-to-close */
+    touch-action: pan-y;
+}
+
+.scenario-map-sidebar-wrapper--collapsed {
+    cursor: pointer;
+}
+
+.scenario-map-sidebar-wrapper--collapsed:hover {
+    background: rgba(20, 20, 20, 0.8);
+}
+
+/* hint and label stacked under the toggle, centered on the strip */
+.sidebar-collapsed-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    margin-top: 14px;
+}
+
+/* Reads top to bottom along the strip. Laid out horizontally and rotated instead of writing-mode: vertical-rl,
+   which drops kerning and uses synthesized vertical metrics for Latin fonts like Inter, so the text looked uneven.
+   The span is absolute, the container only marks where it starts. */
+.sidebar-collapsed-label {
+    position: relative;
+    width: 100%;
+    height: 0;
+}
+
+.sidebar-collapsed-label > span {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform-origin: 0 0;
+    /* applied right to left: center on the line height, then turn clockwise around the anchor */
+    transform: rotate(90deg) translateY(-50%);
+    /* no hinting: hinted glyph positions snap unevenly once rotated */
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px;
+    line-height: 1;
+    color: #ccc;
+    white-space: nowrap;
+    user-select: none;
+}
+
+
+/* collapse toggle */
+.sidebar-toggle {
+    position: relative;
+    display: inline-flex;
+}
+
+.sidebar-drill-hint {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #faad14;
+    color: #1f1d26;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    pointer-events: none; /* taps go to the strip, which opens the sidebar */
+    animation: sidebar-drill-hint-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes sidebar-drill-hint-pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(250, 173, 20, 0.7); }
+    50% { opacity: 0.55; box-shadow: 0 0 0 6px rgba(250, 173, 20, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar-drill-hint { animation: none; }
+}
+
+
+/* equal-width tabs in ScenarioResultSection, so they don't shrink to fit their label */
+.result-tabs .ant-tabs-nav-list {
+    width: 100%;
+}
+
+.result-tabs .ant-tabs-tab {
+    flex: 1;
+    justify-content: center;
+}
+
+.sidebar-divider {
+    border-color: rgba(255, 255, 255, 0.15);
+    margin: 20px 0;
+}
+
+.sidebar-full-btn {
+    margin: 0 20px;
+    width: 100%;
+}
+
+.custom-edit-toggle.custom-edit-toggle {
+    background: #333;
+    border-color: #4a4a4a;
+    color: #e8e8e8;
+}
+
+/*adding the same identifier multiple times */
+.custom-edit-toggle.custom-edit-toggle.custom-edit-toggle:hover,
+.custom-edit-toggle.custom-edit-toggle:focus,
+.custom-edit-toggle.custom-edit-toggle:focus-visible,
+.custom-edit-toggle.custom-edit-toggle:active {
+    background: #3d3d3d;
+    border-color: #5a5a5a;
+    color: #fff;
+}
+
+.custom-edit-toggle.custom-edit-toggle:disabled,
+.custom-edit-toggle.custom-edit-toggle[disabled] {
+    background: #2a2a2a;
+    border-color: #3d3d3d;
+    color: #7a7a7a;
+}
+
+.custom-edit-toggle.custom-edit-toggle:disabled:hover,
+.custom-edit-toggle.custom-edit-toggle[disabled]:hover {
+    background: #2a2a2a;
+    border-color: #3d3d3d;
+    color: #7a7a7a;
+}
+
+
+.custom-edit-button.custom-edit-button {
+    background: #333;
+    border-color: #4a4a4a;
+    color: #e8e8e8;
+}
+
+/*adding the same identifier multiple times */
+.custom-edit-button.custom-edit-button.custom-edit-button:hover,
+.custom-edit-button.custom-edit-button:focus,
+.custom-edit-button.custom-edit-button:focus-visible,
+.custom-edit-button.custom-edit-button:active {
+    background: #344a68;
+    border-color: #4592ff;
+    color: #fff;
+}
+
+.custom-edit-button.custom-edit-button:disabled,
+.custom-edit-button.custom-edit-button[disabled] {
+    background: #2a2a2a;
+    border-color: #3d3d3d;
+    color: #7a7a7a;
+}
+
+.custom-edit-button.custom-edit-button:disabled:hover,
+.custom-edit-button.custom-edit-button[disabled]:hover {
+    background: #2a2a2a;
+    border-color: #3d3d3d;
+    color: #7a7a7a;
+}
+
+.custom-edit-button-calc.custom-edit-button-calc {
+    background: #344a68;
+    border-color: #899fbd;
+    color: #e8e8e8;
+}
+
+.custom-edit-button-calc.custom-edit-button-calc.custom-edit-button-calc:hover,
+.custom-edit-button-calc.custom-edit-button-calc:focus,
+.custom-edit-button-calc.custom-edit-button-calc:focus-visible,
+.custom-edit-button-calc.custom-edit-button-calc:active {
+    background: #30517f;
+    border-color: #4592ff;
+    color: #fff;
+}
+
+/* quarter overview enter button: styled like a selected scenario selector button (scenario-selector.css) */
+.quarter-enter-btn.quarter-enter-btn {
+    background: #344a68;
+    border: 1px solid #899fbd;
+    border-radius: 6px;
+    color: #fff;
+    box-shadow: none;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.quarter-enter-btn.quarter-enter-btn:not(:disabled):hover {
+    background: #30517f;
+    border-color: #4592ff;
+    color: #fff;
+}
+
+/* disabled, like an unchecked disabled scenario button */
+.quarter-enter-btn.quarter-enter-btn:disabled {
+    background: #2a2a2a;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.25);
+}
+
+/* quarter overview hint: the landing page notice (.lp-notice) adapted to the dark sidebar,
+   same red tint, stronger alpha and light text so it stays readable */
+.quarter-notice {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: rgba(194, 89, 100, 0.15);
+    border: 1px solid rgba(194, 89, 100, 0.45);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #e8e8e8;
+}

@@ -1,14 +1,34 @@
-from app.data_models.retrofit_model import InputHouseData, RetrofitRawCostFunction, RetrofitCostsUserParameters
-from app.data_models.output_models import CleanRetrofitCostType, RetrofitStateSummary, RetrofitMeasureSummary, RetrofitInstallCosts
-from app.opt_solver.retrofit_math_model.parameter_values.default_param_retrofit import get_retrofit_param
-from app.opt_solver.retrofit_math_model.retrofit_costs import *
-from app.data_provider.caching.cache_helper import validate_cache, save_cache_hash, read_cached_files, \
+import warnings
+from pathlib import Path
+from typing import Optional
+
+from app.data_models.retrofit_model import InputHouseData, RetrofitRawCostFunction, RetrofitCostsUserParameters, \
+    RetrofitData, RetrofitCostFunctionFullType, EnvelopeBase
+from app.data_models.output_models import CleanRetrofitOutput,RetrofitStateSummary, RetrofitMeasureSummary, RetrofitInstallCosts, \
+    HeatSupplyAnnualCosts, RetrofitAnnualCosts
+from app.data_models.input_grid_model import NetworkParams
+from app.helper.network_helper import service_connection_eur, annuity
+from app.constants.retrofit_defaults import get_retrofit_param, ENVELOPE_MEASURES
+from app.opt_solver.retrofit_math_model.retrofit_costs import calculate_eff_costs, build_raw_cost_func
+from app.caching.cache_helper import validate_cache, save_cache_hash, read_cached_files, \
     write_cached_files
 from app.config.base_paths import RAW_DATA_PATH
 
 # Cache file names
 CACHE_NAME = "retrofit_costs_data"
 FILE_NAME_RETROFIT_COSTS_DATA = "retrofit_costs"
+
+# Cap insulation thickness at the measure's d_max, warn if exceeded.
+def _cap_insulation(measure_input: RetrofitData) -> RetrofitData:
+    data = measure_input.model_dump()
+    for e, el in data["envl"].items():
+        for m in el["insulation"]:
+            d_max = getattr(ENVELOPE_MEASURES, e)[m["spec"]].d_max
+            if d_max is not None and m["d"] > d_max:
+                warnings.warn(f"[Retrofit] {measure_input.id} {e} {m['spec']} d = {m['d']} m "
+                              f"exceeds d_max = {d_max} m, capped")
+                m["d"] = d_max
+    return RetrofitData(**data)
 
 def calculate_single_retrofit_measure(
         house_input: InputHouseData,
@@ -29,7 +49,7 @@ def calculate_single_retrofit_measure(
             "cop": user_params.cop,
         })
 
-    rfcdata = calculate_eff_costs(house_input, measure_input, rparam, mparam, sparam, cparam)
+    rfcdata = calculate_eff_costs(house_input, _cap_insulation(measure_input), rparam, mparam, sparam, cparam)
 
     return build_raw_cost_func(rfcdata, print_fig=print_fig)
 
@@ -50,9 +70,39 @@ def convert_to_measure_summary(src: RetrofitCostFunctionFullType, **overrides) -
     d.update(overrides)
     return RetrofitMeasureSummary(**{k: d[k] for k in RetrofitMeasureSummary.model_fields})
 
-def convert_to_clean_retrofit_cost(raw: RetrofitRawCostFunction) -> CleanRetrofitCostType:
+# Annual costs of one supply option from (investment, lifetime, O&M rate) parts (net).
+def _supply_annual_costs(parts: list[tuple[float, float, float]], energy: float, delta: float) -> HeatSupplyAnnualCosts:
+    capital = sum(invest * annuity(beta, delta) for invest, beta, _ in parts)
+    om = sum(invest * f_om for invest, _, f_om in parts)
+    return HeatSupplyAnnualCosts(capital=capital, om=om, energy=energy, total=capital + om + energy)
+
+# Annual HP and DH costs for one building state, as in the scenario editor.
+def _annual_costs(state: RetrofitCostFunctionFullType, user_params: RetrofitCostsUserParameters,
+                  param: NetworkParams) -> RetrofitAnnualCosts:
+    u = user_params
+    return RetrofitAnnualCosts(
+        hp=_supply_annual_costs([(state.hp_install_phi_costs, u.beta_hp, u.f_om_hp)],
+                                state.energy_costs_year_hp, u.delta),
+        dh=_supply_annual_costs([(state.dh_install_phi_costs, u.beta_dh_install, u.f_om_dh_install),
+                                 (service_connection_eur(param), u.beta_dh_connect, u.f_om_dh_connect)],
+                                state.energy_costs_year_dh, u.delta),
+    )
+
+# Old minus new annual costs per supply option and cost part.
+def _annual_costs_savings(old: RetrofitAnnualCosts, new: RetrofitAnnualCosts) -> RetrofitAnnualCosts:
+    return RetrofitAnnualCosts(**{
+        s: HeatSupplyAnnualCosts(**{p: getattr(getattr(old, s), p) - getattr(getattr(new, s), p)
+                                    for p in HeatSupplyAnnualCosts.model_fields})
+        for s in RetrofitAnnualCosts.model_fields
+    })
+
+def convert_to_clean_retrofit_output(raw: RetrofitRawCostFunction, param: NetworkParams,
+                                     user_params: RetrofitCostsUserParameters) -> CleanRetrofitOutput:
     old_src = raw.raw.old
-    return CleanRetrofitCostType(
+    new_src = raw.new
+    annual_old = _annual_costs(raw.raw.old, user_params, param)
+    annual_new = _annual_costs(raw.new, user_params, param)
+    return CleanRetrofitOutput(
         id=raw.id,
         name=raw.name,
         old=RetrofitStateSummary(
@@ -63,37 +113,33 @@ def convert_to_clean_retrofit_cost(raw: RetrofitRawCostFunction) -> CleanRetrofi
             Q_el_b_year_per_sqm=raw.Q_el_b_year_per_sqm,
             hp_install_phi_costs=old_src.hp_install_phi_costs,
             hp_install_phi_costs_per_sqm=old_src.hp_install_phi_costs_per_sqm,
+            dh_install_phi_costs=old_src.dh_install_phi_costs,
+            dh_install_phi_costs_per_sqm=old_src.dh_install_phi_costs_per_sqm,
             energy_costs_year_dh=old_src.energy_costs_year_dh,
             energy_costs_year_hp=old_src.energy_costs_year_hp,
         ),
         new=convert_to_measure_summary(
-            raw.new,
-            costs_total_cumulative_no_fix=raw.new.costs_total - raw.raw.fix.costs_total,
-            amortization_cumulative_no_fix_dh=(
-                (raw.new.costs_total - raw.raw.fix.costs_total) / raw.new.savings_energy_costs_year_dh
-                if raw.new.savings_energy_costs_year_dh else 0.0
-            ),
-            amortization_cumulative_no_fix_hp=(
-                (raw.new.costs_total - raw.raw.fix.costs_total) / raw.new.savings_energy_costs_year_hp
-                if raw.new.savings_energy_costs_year_hp else 0.0
-            ),
+            new_src,
+            costs_total_cumulative_no_fix=new_src.costs_total,
+            amortization_cumulative_no_fix_dh=new_src.amortization_dh,
+            amortization_cumulative_no_fix_hp=new_src.amortization_hp,
         ),
-        envl=EnvelopeBase[RetrofitMeasureSummary](
-            roof=convert_to_measure_summary(raw.raw.roof),
-            ext_wall=convert_to_measure_summary(raw.raw.ext_wall),
-            basem_wall=convert_to_measure_summary(raw.raw.basem_wall),
-            floor=convert_to_measure_summary(raw.raw.floor),
-            window=convert_to_measure_summary(raw.raw.window),
-            roof_window=convert_to_measure_summary(raw.raw.roof_window),
-            door=convert_to_measure_summary(raw.raw.door),
-        ),
+        envl=EnvelopeBase[Optional[RetrofitMeasureSummary]](**{
+            e: convert_to_measure_summary(m) if (m := getattr(raw.raw, e)) is not None else None
+            for e in EnvelopeBase.model_fields
+        }),
         heating=convert_to_measure_summary(raw.raw.heating),
-        fix=convert_to_measure_summary(raw.raw.fix),
+        fix=raw.fix_costs,
+        costs_total_incl_fix=new_src.costs_total + raw.fix_costs.total,
         install_costs=RetrofitInstallCosts(
-            dh_install=raw.dh_install.costs if raw.dh_install is not None else None,
-            dh_connect=raw.dh_connect.costs if raw.dh_connect is not None else None,
-            hp_install=raw.hp_install.costs if raw.hp_install is not None else None,
+            dh_install=old_src.dh_install_phi_costs,
+            dh_connect=service_connection_eur(param),
+            hp_install=old_src.hp_install_phi_costs,
         ),
+        annual_costs_old=annual_old,
+        annual_costs_new=annual_new,
+        annual_costs_savings=_annual_costs_savings(annual_old, annual_new),
+        transmission=raw.transmission,
     )
 
 def load_all_retrofit_costs(

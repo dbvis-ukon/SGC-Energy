@@ -22,8 +22,12 @@ PATH_ROOT_DIR = project_root()
 
 # Derived constants for direct import
 RAW_DATA_PATH = PATH_ROOT_DIR / "raw_data"
-RETROFIT_PRINT_PATH = PATH_ROOT_DIR / "pics"
 CACHE_PATH = PATH_ROOT_DIR / "cache"
-DOCS_INT_PATH = PATH_ROOT_DIR / "docs_int"
+
+DEBUG_OUTPUT_PATH = PATH_ROOT_DIR / "debug_output"
+DEBUG_RETROFIT_PATH = DEBUG_OUTPUT_PATH / "retrofit"
+DEBUG_GRID_PATH = DEBUG_OUTPUT_PATH / "grid"
+DEBUG_SOLUTIONS_PATH = DEBUG_OUTPUT_PATH / "solutions"
+DEBUG_MODEL_EXPORT_PATH = DEBUG_OUTPUT_PATH / "model_export"
 
 

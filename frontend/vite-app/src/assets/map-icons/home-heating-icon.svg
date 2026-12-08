@@ -1,0 +1,79 @@
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision">
+    <defs>
+        <radialGradient id="dhRoom" cx="0.5" cy="0.65" r="1">
+            <stop offset="0" stop-color="#FF3329" stop-opacity="0.34"/>
+            <stop offset="0.5" stop-color="#FF3329" stop-opacity="0.10"/>
+            <stop offset="1" stop-color="#FF3329" stop-opacity="0.05"/>
+        </radialGradient>
+
+        <linearGradient id="dhHeat" gradientUnits="userSpaceOnUse" x1="50" y1="45" x2="50" y2="82">
+            <stop offset="0" stop-color="#FF8A7A"/>
+            <stop offset="0.35" stop-color="#FF3329"/>
+            <stop offset="0.55" stop-color="#FF3329"/>
+            <stop offset="1" stop-color="#B3150B"/>
+        </linearGradient>
+
+
+        <!-- Supply: enters hot at the right, cools crossing the house -->
+        <linearGradient id="dhSupply" gradientUnits="userSpaceOnUse" x1="46" y1="96" x2="150" y2="96">
+            <stop offset="0" stop-color="#B3150B"/>
+            <stop offset="0.6" stop-color="#FF7060"/>
+            <stop offset="1" stop-color="#FF8A7A"/>
+        </linearGradient>
+
+        <!-- Return: picks up where supply ended, keeps cooling on the way out -->
+        <linearGradient id="dhReturn" gradientUnits="userSpaceOnUse" x1="150" y1="96" x2="46" y2="96">
+            <stop offset="0" stop-color="#B3150B"/>
+            <stop offset="0.625" stop-color="#B3150B"/>
+            <stop offset="1" stop-color="#B3150B"/>
+        </linearGradient>
+    </defs>
+    <g transform="translate(1.997, 3.296) scale(0.16282)">
+
+        <!-- Room fill -->
+        <path fill="var(--dh-exterior-paint, url(#dhRoom))" d="M61,10 L108,52 V99 H16 V52 Z"/>
+
+        <!-- House: each part's thickness is its own stroke-width -->
+        <g fill="none" stroke="var(--dh-exterior-paint, #EB3A4D)" opacity="0.8" stroke-linecap="round"
+           stroke-linejoin="round">
+            <path stroke-linecap="square" stroke-width="5" d="M16,50 V99 H106 V97"/>   <!-- walls + base -->
+            <path stroke-linecap="square" stroke-width="5" d="M106,50 V74"/> <!-- leaving hole -->
+
+            <path fill="var(--dh-exterior-paint, #EB3A4D)" stroke-width="4"
+                  d="M95,23 L95,13 L105,13 L105,31 Z"/>    <!-- chimney -->
+            <path stroke-width="10" d="M4,58 L61,6 L118,58"/>   <!-- roof -->
+        </g>
+
+        <!-- MASTER HANDLE: move the whole heating symbol here (x, y) -->
+        <g transform="translate(0,-14)">
+
+            <!-- Supply / return loop: enters right, turns inside the house, exits right -->
+            <g transform="translate(-5,4.5)">
+                <path fill="none" stroke="var(--dh-interior-paint, url(#dhReturn))" stroke-width="3"
+                      stroke-linecap="round"
+                      d="M35,95 A5,5 0 0 0 40,100 H150"/>
+                <path fill="none" stroke="var(--dh-interior-paint, url(#dhSupply))" stroke-width="3"
+                      stroke-linecap="round"
+                      d="M150,90 L40,90 A5,5 0 0 0 35,95"/>
+                <polygon fill="var(--dh-interior-paint, url(#dhReturn))" points="118,100 126,95 126,105"/>
+                <polygon fill="var(--dh-interior-paint, url(#dhSupply))" points="138,90 132,85 132,95"/>
+            </g>
+
+            <!-- Heat waves: own handle, scaled to 85% -->
+            <g transform="translate(1,-2) ">
+                <path fill="var(--dh-interior-paint, url(#dhHeat))" fill-rule="evenodd"
+                      d="M38.51,55.33a2.48,2.48,0,0,1,1.9-3.22,3.18,3.18,0,0,1,3.82,1.6c3.61,9.06,1,15.48-1.27,21.12-2,4.85-3.65,9,
+                 .76,13.68a2.27,2.27,0,0,1-.51,3.56A3.42,3.42,0,0,1,39,91.65c-6.46-6.86-4.29-12.21-1.76-18.46,2-4.88,
+                 4.27-10.44,1.3-17.86Z"/>
+                <path fill="var(--dh-interior-paint, url(#dhHeat))" fill-rule="evenodd"
+                      d="M57.44,55.33a2.5,2.5,0,0,1,1.91-3.22,3.19,3.19,0,0,1,3.81,1.6c3.61,9.07,1,15.48-1.27,21.13-2,4.85-3.65,9,
+                 .77,13.68a2.26,2.26,0,0,1-.51,3.55,3.4,3.4,0,0,1-4.24-.42c-6.46-6.85-4.29-12.2-1.76-18.46,2-4.87,4.25-10.42,
+                 1.29-17.86Z"/>
+                <path fill="var(--dh-interior-paint, url(#dhHeat))" fill-rule="evenodd"
+                      d="M76.38,55.33a2.48,2.48,0,0,1,1.9-3.22,3.2,3.2,0,0,1,3.82,1.6c3.61,9.07,1,15.48-1.27,21.13-2,4.85-3.65,9,
+                 .76,13.68a2.26,2.26,0,0,1-.51,3.55,3.4,3.4,0,0,1-4.24-.42c-6.46-6.85-4.29-12.2-1.75-18.46,2-4.87,4.24-10.44,
+                 1.29-17.86Z"/>
+            </g>
+        </g>
+    </g>
+</svg>

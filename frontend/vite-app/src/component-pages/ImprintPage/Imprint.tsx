@@ -1,27 +1,15 @@
-import React, {useEffect} from "react";
-
-import {TabNode} from "flexlayout-react";
-import {useLayout} from "../../component-ui/flex-layout/flex-layout-context/LayoutManagerContext.tsx";
-import {useTranslationContext} from "../../translation-handler-context/translation-context.tsx";
+import React from "react";
 
 import "./Imprint.css";
-import {Skeleton} from "antd";
+import {useTranslationContext} from "../../translation-handler/translation-context.tsx";
 
-interface ImprintWidgetProps {
-    currNode: TabNode;
-}
+/**
+ * Imprint template of the open-source version. Whoever runs this application publicly must fill in their own
+ * details here; the texts below are placeholders and not legal advice.
+ */
+const ImprintPage: React.FC = () => {
 
-const ImprintPage: React.FC<ImprintWidgetProps> = ({
-    currNode
-}) => {
-
-    const { changeName } = useLayout();
-    const { t, tl } = useTranslationContext()
-
-    useEffect(() => {
-        changeName(currNode.getId(), t(tl.imprint.short_title));
-    }, [t]);
-
+    const {t, tl} = useTranslationContext()
 
     return (
         <div className="imprint-page-wrapper">
@@ -30,99 +18,59 @@ const ImprintPage: React.FC<ImprintWidgetProps> = ({
                     <h1>{t(tl.imprint.title)}</h1>
 
                     <section>
-                        <Skeleton>
-                            <p>
-                                Die Webseite wird im Zuge des Smart Green City Projekts "
-                                <a target="_blank" rel="noopener noreferrer">
-                                    Link
-                                </a>" unter der
-                                Leitung der Arbeitsgruppen Bla an der&nbsp;
-                                <a target="_blank" rel="noopener noreferrer">
-                                    Link
-                                </a> in Zusammenarbeit mit der&nbsp;
-                                <a target="_blank" rel="noopener noreferrer">
-                                    Link
-                                </a> und der&nbsp;
-                                <a target="_blank" rel="noopener noreferrer">
-                                    Link
-                                </a> entwickelt.
-                            </p>
+                        <h2>Verantwortliche Stelle</h2>
+                        <p>
+                            <b>[Name der Organisation / des Betreibers]</b><br/>
+                            [Straße und Hausnummer]<br/>
+                            [Postleitzahl Ort], [Land]<br/>
                             <br/>
-                            <p>
-                                Das Projekt wird im Rahmen des Programms Smart Green City&nbsp;
-                                <a  target="_blank" rel="noopener noreferrer">
-                                    Link
-                                </a> zusammen mit der Bla
-                                durchgeführt. Finanziert wird es über das Förderprogramm Modellprojekte Smart Cities des
-                                Bundesministeriums für Wohnen, Stadtentwicklung und Bauwesen (BMWSB)&nbsp;
-                                <a  target="_blank" rel="noopener noreferrer">
-                                    Link
-                                </a>
-                            </p>
-                        </Skeleton>
-                    </section>
+                            Tel.: [Telefonnummer]<br/>
+                            E-Mail: [E-Mail-Adresse]<br/>
+                        </p>
 
-                    <section>
-                        <h2>Anschrift des Diensteanbieters (Angaben gemäß § 5 TMG)</h2>
-                        <Skeleton>
-                            <p>
-                                Anschrift der Verantwortlichen Personen
-
-                            </p>
-                        </Skeleton>
-                    </section>
-
-                    <section>
-                        <h2>Inhaltliche Verantwortung für die Website (Angabe nach § 18 Abs. 2 MStV)</h2>
-                        <Skeleton>
-                            <p>
-                                Anschrift der Verantwortlichen Personen
-
-                            </p>
-                            <p className="mt-2">
-                                Tel.: +01 2345 67-8910
-                            </p>
-                        </Skeleton>
-                    </section>
-                    <section>
-                        <h2>Kontakt</h2>
-                        <Skeleton>
-                            <p>
-                                Bitte nutzen Sie die folgenden E-Mail-Adresse für Anmerkungen zur Website:<br/>
-
-                                    <a >
-                                       Email Addresse
-                                    </a>
-                            </p>
-                        </Skeleton>
-                    </section>
-
-                    <section>
-                        <h2>Haftung für Inhalte und externe Links</h2>
+                        <h3>Inhaltliche Verantwortung</h3>
                         <p>
-                            Die Inhalte dieser Seite werden mit größter Sorgfalt erstellt. Für die Richtigkeit,
-                            Vollständigkeit und Aktualität der Inhalte können wir jedoch keine Gewähr übernehmen.
-                            Als Diensteanbieter sind wir für die eigenen Inhalte, die die Webseite zur Nutzung bereit hält,
-                            nach den allgemeinen Gesetzen verantwortlich. Von diesen eigenen Inhalten sind Querverweise
-                            (externe Links) auf die von anderen Anbietern bereit gehaltenen Inhalte zu unterscheiden.
-                            Diese fremden Inhalte stammen nicht von uns und spiegeln auch nicht unsere Meinung wider,
-                            sondern dienen lediglich der Information. Wir machen uns diese Inhalte nicht zu eigen.
-                            Sollten Inhalte von unserer Webseite oder von verlinkten Seiten gegen geltende
-                            Rechtsvorschriften verstoßen, dann bitten wir um umgehende Benachrichtigung. Wir werden den
-                            Inhalt dann schnellstmöglich prüfen und geeignete Maßnahmen einleiten.
+                            [Name der verantwortlichen Person]<br/>
+                            [Anschrift]<br/>
+                            E-Mail: [E-Mail-Adresse]
+                        </p>
+
+                        <h3>Externe Links</h3>
+                        <p>
+                            Als Diensteanbieter sind wir für die eigenen Inhalte, die diese Website zur Nutzung
+                            bereithält, nach den allgemeinen Gesetzen verantwortlich. Von diesen eigenen Inhalten sind
+                            Querverweise (externe Links) auf die von anderen Anbietern bereitgehaltenen Inhalte zu
+                            unterscheiden. Diese fremden Inhalte stammen nicht von uns und spiegeln auch nicht unsere
+                            Meinung wider, sondern dienen lediglich der Information. Sollten Inhalte dieser Website oder
+                            von verlinkten Seiten gegen geltende Rechtsvorschriften verstoßen, bitten wir um umgehende
+                            Benachrichtigung.
                         </p>
                     </section>
 
                     <section>
-                        <h2>Urheberrecht</h2>
+                        <h2>Urheberrechtshinweis</h2>
+
                         <p>
-                            Die auf dieser Website veröffentlichten Inhalte (Texte, Bilder, Grafiken, Layout usw.)
-                            unterliegen in der Regel dem Schutz des Urheberrechts und dürfen damit beispielsweise weder
-                            kopiert, verändert noch auf anderen Webseiten verwendet werden. Jede vom Urheberrechtsgesetz
-                            nicht zugelassene Verwertung bedarf der vorherigen ausdrücklichen Zustimmung des jeweiligen
-                            Autors bzw. Erstellers. Für Anfragen wenden Sie sich bitte an die oben genannte E-Mail-Adresse.
+                            Der Quellcode dieser Anwendung steht unter der MIT-Lizenz. Die zugehörigen Lizenztexte
+                            befinden sich im Quellcode-Repository.
+                        </p>
+
+                        <h3>Verwendete Drittanbieter-Software und Kartendaten</h3>
+
+                        <p>
+                            Für die Erstellung dieser Website wurden Open-Source-Bibliotheken und weitere Software von
+                            Drittanbietern verwendet. Diese unterliegen den Urheberrechten ihrer jeweiligen Autorinnen
+                            und Autoren und werden gemäß ihren Lizenzbedingungen genutzt.
+                        </p>
+
+                        <p>
+                            Die auf dieser Website dargestellten Karten basieren auf Kartendaten von&nbsp;
+                            {t(tl.homepage.osm_attribution)}, die unter der Open Database License (ODbL) verfügbar sind,
+                            sowie auf Kartenkacheln von © CARTO. Die erforderlichen Urheberrechtshinweise werden direkt
+                            in der Kartendarstellung angezeigt.
                         </p>
                     </section>
+
                 </div>
             </div>
         </div>

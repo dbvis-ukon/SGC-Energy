@@ -1,279 +1,131 @@
-import React, {useMemo, useRef, useState} from "react";
-import { RetrofitMeasureSummary, CleanRetrofitCostType, } from "../../../api-handler/optimization-data-types.ts";
-import { useTranslationContext } from "../../../translation-handler-context/translation-context.tsx";
-import { TranslationPath } from "../../../translation-handler-context/translations.ts";
+import React, {useMemo, useState} from "react";
+import {CleanRetrofitOutput, RetrofitMeasureSummary,} from "../../../api-handler/optimization-data-types.ts";
+
 import '../retrofit.css';
-import SingleBarChart, {
-    ChartDataVariant,
-    ChartRow,
-    ChartType,
-    TooltipContent
-} from "./SingleBarChart.tsx";
+import SingleBarChart, {ChartDataVariant, ChartRow, ChartType} from "./SingleBarChart.tsx";
 import {ColorValueHex} from "../../helper/display-helper.ts";
+import {useTranslationContext} from "../../../translation-handler/translation-context.tsx";
+import {TranslationPath} from "../../../translation-handler/translations.ts";
+import {ExplainerTerm} from "../../../component-ui/ui-helper/info-icon/ExplainerTerm.tsx";
 
 interface RetrofitSolutionChartProps {
-    currSolution: CleanRetrofitCostType;
+    currSolution: CleanRetrofitOutput;
     sortedMeasures: { key: string; measure: RetrofitMeasureSummary }[];
+    supply: "dh" | "hp";
 }
 
-const Y_AXIS_WIDTH = 60;
 const COST_COLOR: ColorValueHex = "#3E6FB6"
 const ENERGY_COLOR: ColorValueHex = "#5F8FD2"
 
+// chart variant -> measure field it shows
+const VARIANT_FIELD = {
+    Cost: 'costs_total',
+    Energy: 'savings_energy_year',
+} as const satisfies Record<ChartDataVariant, keyof RetrofitMeasureSummary>;
+
 
 const RetrofitChartWrapper: React.FC<RetrofitSolutionChartProps> = ({
-    sortedMeasures,
-}: RetrofitSolutionChartProps) => {
+                                                                        currSolution,
+                                                                        sortedMeasures,
+                                                                        supply,
+                                                                    }: RetrofitSolutionChartProps) => {
 
-    const { t, tl, numberFormatHelper } = useTranslationContext();
-    const containerRef = useRef<HTMLDivElement>(null);
-
-    const defaultTooltipContent: TooltipContent = { visible: false, x: 0, y: 0, row: null }
-    const [tooltip, setTooltip] = useState<TooltipContent>(defaultTooltipContent);
-    const [cumulative, setCumulative] = useState<boolean>(true);
+    const {t, tl, numberFormatHelper} = useTranslationContext();
+    // Investitionskosten first, per Alex's feedback
+    const [activeMetric, setActiveMetric] = useState<ChartDataVariant>("Cost");
 
 
     // convert to chart specific type
-    const VARIANT_FIELD = {
-        Cost: 'costs_total',
-        Energy: 'savings_energy_year',
-    } as const satisfies Record<ChartDataVariant, keyof RetrofitMeasureSummary>;
-
     const rows: ChartRow[] = useMemo(() => {
-        const running: Record<ChartDataVariant, number> = { Cost: 0, Energy: 0 };
+        // running total of the costs up to each measure, computed up front so the map below stays pure
+        const cumulativeCosts: number[] = [];
+        for (const {measure} of sortedMeasures) {
+            cumulativeCosts.push((cumulativeCosts.at(-1) ?? 0) + measure[VARIANT_FIELD.Cost]);
+        }
 
-        return sortedMeasures.map(({ key, measure }, idx) => {
-            const value = {} as Record<ChartDataVariant, Record<ChartType, number>>;
-
-            // split values by variant and accumulation type
-            for (const variant of Object.keys(VARIANT_FIELD) as ChartDataVariant[]) {
-                const normal = measure[VARIANT_FIELD[variant]] as number;
-                running[variant] += normal;
-                value[variant] = { Normal: normal, Cumulative: running[variant] };
-            }
+        return sortedMeasures.map(({key, measure}, idx) => {
+            // left curve: cumulative costs, but remaining demand for energy
+            const value: Record<ChartDataVariant, Record<ChartType, number>> = {
+                Cost: {Normal: measure[VARIANT_FIELD.Cost], Cumulative: cumulativeCosts[idx]},
+                Energy: {Normal: measure[VARIANT_FIELD.Energy], Cumulative: measure.Q_outg_year},
+            };
 
             return {
                 index: idx + 1,
-                label: t(`measureLabels.${key}` as TranslationPath),
+                label: <ExplainerTerm term={`measureLabels.${key}` as TranslationPath}/>,
                 value, // combined value, precomputed for easy access
                 meta: {
-                    amortization: measure.amortization_dh,
-                    effectiveSavingsEnergyPerEuro: measure.eff_savings_per_euro,
-                    savingsCostEnergy: measure.savings_energy_costs_year_dh,
+                    amortization: supply === "dh" ? measure.amortization_dh : measure.amortization_hp,
                     demandEnergySqm: measure.Q_outg_year_per_sqm,
-                    savingsEnergyPercent: (measure.savings_total_energy_per_cent * 100),
                 },
             };
         });
-    }, [sortedMeasures]);
+    }, [sortedMeasures, supply, t]);
+
+    const euro = (v: number) => `${numberFormatHelper(v, 0)} ${t(tl.units.euro)}`;
+    const fixItems = [
+        {label: t(tl.retroFitResult.cost_fixed_archi), value: currSolution.fix.archi},
+        {label: t(tl.retroFitResult.cost_fixed_scaff), value: currSolution.fix.scaff},
+        {label: t(tl.retroFitResult.cost_fixed_cons), value: currSolution.fix.cons},
+    ].filter(item => item.value > 0);
+
+    const pillStyle =(active: boolean, accent: ColorValueHex): React.CSSProperties => ({
+        fontSize: 14,
+        padding: "4px 10px",
+        borderRadius: 999,
+        border: `1.5px solid ${active ? accent : "var(--color-border-secondary)"}`,
+        background: active ? accent : "rgba(255, 255, 255, 0.25)",
+        color: active ? "#fff" : "var(--color-text-primary)",
+        cursor: "pointer",
+        fontWeight: 600,
+        transition: "background 0.2s, transform 0.1s",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
+    });
 
 
     return (
-        <div ref={containerRef} style={{ width: "100%", fontFamily: "inherit", position: "relative" }}>
+        // centered block on wide cards, see .retrofit-bar-chart
+        <div className="retrofit-bar-chart" style={{fontFamily: "inherit", position: "relative"}}>
 
-            {/* Toggle */}
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-                <button
-                    onClick={() => setCumulative(c => !c)}
-                    style={{
-                        fontSize: 12,
-                        padding: "4px 10px",
-                        borderRadius: 999,
-                        border: "1.5px solid var(--color-border-secondary)",
-                        // FIX: Ensure a fallback solid background if CSS variables are semi-transparent
-                        background: "rgba(255, 255, 255, 0.25)",
-                        color: "var(--color-text-primary)",
-                        cursor: "pointer",
-                        fontWeight: 600,
-                        boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-                        transition: "background 0.2s, transform 0.1s",
-                        // FIX: Add z-index and backdrop blur if the background has alpha transparency
-                        zIndex: 5,
-                        position: "relative",
-                        backdropFilter: "blur(16px)", 
-                        WebkitBackdropFilter: "blur(16px)",
-                    }}
-                    onMouseEnter={e => (e.currentTarget.style.transform = "scale(1.04)")}
-                    onMouseLeave={e => (e.currentTarget.style.transform = "scale(1)")}
-                >
-                    {cumulative ? t(tl.retroFitResult.chart_toggle_single) : t(tl.retroFitResult.chart_toggle_cumulative)}
-                </button>
-            </div>
 
+            {/* Toggles */}
             <div style={{
-                overflowX: "auto",
-                WebkitOverflowScrolling: "touch", // smooth scroll on iOS
-                paddingBottom: "12px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 8,
+                marginBottom: 16
             }}>
-                {/* Inner vis container — sized to content, centered */}
-                <div style={{
-                    minWidth: "fit-content",
-                    maxWidth: 500, // or whatever your natural chart width is
-                    margin: "0 auto",
-                }}>
-
-                    {/* Title top */}
-                    <div style={{
-                        fontSize: 13,
-                        fontWeight: 1000,
-                        color: "var(--color-text-secondary)",
-                        textAlign: "center",
-                        marginBottom: 20
-                    }}>
+                <div style={{display: "flex", flexWrap: "wrap", gap: 6}}>
+                    <button
+                        onClick={() => setActiveMetric("Cost")}
+                        style={pillStyle(activeMetric === "Cost", COST_COLOR)}
+                    >
                         {t(tl.retroFitResult.chart_costs_title)}&nbsp;({t(tl.units.euro)})
-                    </div>
-
-                    {/* Cost chart — bars grow up */}
-                    <SingleBarChart
-                        containerRef={containerRef}
-                        rows={rows}
-                        chartType={cumulative ? "Cumulative" : "Normal"}
-                        dataVariant={"Cost"}
-                        setTooltip={setTooltip}
-                        y_axis_width={Y_AXIS_WIDTH}
-                        color={COST_COLOR}
-                        growDown={false}
-                    />
-
-                    {/* Shared x-axis */}
-                    <div style={{ display: "flex" }}>
-                        <div style={{ width: Y_AXIS_WIDTH, flexShrink: 0 }} />
-                        <div style={{
-                            flex: 1,
-                            borderTop: "1.5px solid var(--color-border-primary)",
-                            overflowX: "hidden",
-                        }} />
-                    </div>
-
-                    {/* Savings chart — bars grow down */}
-                    <SingleBarChart
-                        containerRef={containerRef}
-                        rows={rows}
-                        chartType={cumulative ? "Cumulative" : "Normal"}
-                        dataVariant={"Energy"}
-                        setTooltip={setTooltip}
-                        y_axis_width={Y_AXIS_WIDTH}
-                        color={ENERGY_COLOR}
-                        growDown={true}
-                    />
-
-                    {/* Title bottom */}
-                    <div style={{
-                        fontSize: 13,
-                        fontWeight: 1000,
-                        color: "var(--color-text-secondary)",
-                        textAlign: "center",
-                        marginTop: 20
-                    }}>
+                    </button>
+                    <button
+                        onClick={() => setActiveMetric("Energy")}
+                        style={pillStyle(activeMetric === "Energy", ENERGY_COLOR)}
+                    >
                         {t(tl.retroFitResult.chart_savings_title)}&nbsp;({t(tl.units.kwh_pa)})
-                    </div>
-
-
-
-                    {/*/!* Legend *!/*/}
-                    {/*<div style={{*/}
-                    {/*    marginTop: 20,*/}
-                    {/*    paddingTop: 16,*/}
-                    {/*    borderTop: "0.5px solid var(--color-border-tertiary)",*/}
-                    {/*    display: "grid",*/}
-                    {/*    gridTemplateRows: `repeat(${Math.ceil(rows.length / 2)}, auto)`,*/}
-                    {/*    gridAutoFlow: "column",*/}
-                    {/*    gap: "6px 24px",*/}
-                    {/*}}>*/}
-                    {/*    {rows.map((row) => (*/}
-                    {/*        <div key={row.index} style={{*/}
-                    {/*            display: "flex",*/}
-                    {/*            alignItems: "flex-start",*/}
-                    {/*            gap: 6,*/}
-                    {/*            fontSize: 12,*/}
-                    {/*            color: "var(--color-text-secondary)",*/}
-                    {/*        }}>*/}
-                    {/*            <span style={{*/}
-                    {/*                flexShrink: 0,*/}
-                    {/*                fontWeight: 600,*/}
-                    {/*                color: "var(--color-text-primary)",*/}
-                    {/*                minWidth: 16,*/}
-                    {/*            }}>*/}
-                    {/*                {row.index}.*/}
-                    {/*            </span>*/}
-                    {/*            <span>{row.label}</span>*/}
-                    {/*        </div>*/}
-                    {/*    ))}*/}
-                    {/*</div>*/}
-
-                    {/* Tooltip */}
-                    {tooltip.visible && tooltip.row && (
-                        <div style={{
-                            position: "absolute",
-                            left: tooltip.x + 16,
-                            top: tooltip.y - 10,
-                            // FIX: Add solid fallback color (#fff or your dark theme equivalent)
-                            background: "rgba(255, 255, 255, 0.4)",
-                            border: "0.5px solid var(--color-border-secondary)",
-                            borderRadius: "8px",
-                            padding: "6px 10px",
-                            fontSize: 13,
-                            lineHeight: 1.7,
-                            pointerEvents: "none",
-                            whiteSpace: "nowrap",
-                            zIndex: 2000, // 1000 is default
-                            color: "var(--color-text-primary)",
-                            boxShadow: "0 4px 12px rgba(0,0,0,0.15)", // Added depth to separate it from background
-                            backdropFilter: "blur(12px)",
-                            WebkitBackdropFilter: "blur(12px)",
-                        }}>
-                            <div style={{ fontWeight: 500, marginBottom: 4 }}>
-                                {tooltip.row.index}. {tooltip.row.label}
-                            </div>
-                            <div style={{
-                                display: "grid",
-                                gridTemplateColumns: "auto auto",
-                                columnGap: 12,
-                                rowGap: 2,
-                            }}>
-                                {[
-                                    {
-                                        label: t(cumulative ? tl.retroFitResult.cost_cumulative : tl.retroFitResult.cost_total),
-                                        value: numberFormatHelper(tooltip.row.value["Cost"][cumulative ? "Cumulative" : "Normal"], 0),
-                                        unit: t(tl.units.euro),
-                                    },
-                                    {
-                                        label: t(tl.retroFitResult.saving_energy),
-                                        value: numberFormatHelper(tooltip.row.value["Energy"][cumulative ? "Cumulative" : "Normal"], 0),
-                                        unit: t(tl.units.kwh_pa),
-                                    },
-                                    {
-                                        label: t(tl.retroFitResult.specific_demand_short),
-                                        value: numberFormatHelper(tooltip.row.meta.demandEnergySqm, 2),
-                                        unit: t(tl.units.kwh_pa_sqm),
-                                    },
-                                    {
-                                        label: t(tl.retroFitResult.saving_energy_pct),
-                                        value: numberFormatHelper(tooltip.row.meta.savingsEnergyPercent, 2),
-                                        unit: t(tl.units.percent),
-                                    },
-                                    {
-                                        label: t(tl.retroFitResult.amortization),
-                                        value: numberFormatHelper(tooltip.row.meta.amortization, 1),
-                                        unit: t(tl.units.years),
-                                    },
-                                ].map((item, i) => (
-                                    <React.Fragment key={i}>
-                                        <span style={{ color: "var(--color-text-secondary)" }}>
-                                            {item.label}
-                                        </span>
-                                        <strong style={{ textAlign: "right" }}>
-                                            {item.value}
-                                            &nbsp;
-                                            {item.unit}
-                                        </strong>
-                                    </React.Fragment>
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                    </button>
                 </div>
             </div>
+
+            <SingleBarChart
+                rows={rows}
+                sparkStart={activeMetric === "Cost" ? 0 : currSolution.old.Q_outg_year}
+                dataVariant={activeMetric}
+            />
+
+            {activeMetric === "Cost" && currSolution.fix.total > 0 && (
+                <div style={{fontSize: 12, color: "var(--color-text-tertiary, #6b7280)", marginTop: 12}}>
+                    {t(tl.retroFitResult.chart_fix_plus)} {euro(currSolution.fix.total)}:{" "}
+                    {fixItems.map(item => `${item.label} ${euro(item.value)}`).join(" · ")}
+                </div>
+            )}
         </div>
     );
 };

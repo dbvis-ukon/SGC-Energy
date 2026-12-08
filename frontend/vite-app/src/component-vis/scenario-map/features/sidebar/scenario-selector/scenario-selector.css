@@ -1,0 +1,91 @@
+.scenario-selector {
+    --scn-accent: #1677ff; /* antd primary */
+
+    --scn-checked-bg: #344a68; /* 22% accent + #3d3d3d */
+    --scn-checked-bg-hover: #30517f; /* 34% accent + #3d3d3d */
+    --scn-checked-border: #899fbd; /* 22% accent + #aaaaaa */
+    --scn-checked-border-hover: #4592ff; /* 80% accent + #fff */
+
+    --scn-disabled-checked-bg: #2d3644; /* 10% accent + #2f2f2f */
+    --scn-disabled-checked-border: rgba(121, 177, 255, 0.61); /* 35% accent + rgba(255,255,255,.4) */
+
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+}
+
+.scenario-selector.scenario-selector .ant-radio-button-wrapper {
+    background: #3d3d3d;
+    border: 1px solid #5a5a5a;
+    color: #fff;
+    border-radius: 6px;
+    margin-inline-start: 0;
+    text-align: center;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.scenario-selector.scenario-selector .ant-radio-button-wrapper::before {
+    display: none;
+}
+
+/* hover, unchecked + enabled only */
+.scenario-selector.scenario-selector
+.ant-radio-button-wrapper:not(.ant-radio-button-wrapper-disabled):hover {
+    background: #4a4a4a;
+    border-color: #7a7a7a;
+    color: #fff;
+}
+
+/* checked, enabled */
+.scenario-selector.scenario-selector
+.ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+    background: var(--scn-checked-bg);
+    color: #fff;
+    border-color: var(--scn-checked-border);
+    box-shadow: none;
+}
+
+/* checked hover, enabled */
+.scenario-selector.scenario-selector
+.ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled):hover {
+    background: var(--scn-checked-bg-hover);
+    border-color: var(--scn-checked-border-hover);
+}
+
+/* disabled, unchecked */
+.scenario-selector.scenario-selector .ant-radio-button-wrapper-disabled {
+    background: #2a2a2a;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.25);
+}
+
+/* disabled, checked */
+.scenario-selector.scenario-selector
+.ant-radio-button-wrapper-disabled.ant-radio-button-wrapper-checked {
+    background: var(--scn-disabled-checked-bg);
+    border-color: var(--scn-disabled-checked-border);
+    color: rgba(255, 255, 255, 0.55);
+}
+/* bordered segment below the fixed scenarios: custom scenario + base state toggle (hidden when locked) */
+.scenario-selector-segment {
+    margin: 16px 0 0;
+    padding: 4px 10px 10px;
+    border: 1px solid #5a5a5a;
+    border-radius: 8px;
+    min-width: 0;
+}
+
+.scenario-selector-segment-title {
+    width: auto;
+    margin: 0;
+    padding: 0 6px;
+    border: 0;
+    color: #ccc;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.scenario-selector.scenario-selector-single {
+    grid-template-columns: 1fr;
+}

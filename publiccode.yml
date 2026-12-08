@@ -2,30 +2,30 @@ publiccodeYmlVersion: "0.4"    # Version des publiccode.yml-Formats
 name: "Energieplanung im Quartier"    # Name ihres Projekts
 url: "https://github.com/dbvis-ukon/SGC-Energy"    # URL zu Ihrem Projekt (es muss sich um eine URL zu einem Projekt, nicht zu einer Gruppe handeln)
 #landingURL: "https://IHR-PROJEKT.de"    # URL zu der Webseite ihrer Software
-softwareVersion: "0.0.1"    # Version ihrer Software
-releaseDate: "2026-07-01"    # Veröffentlichungsdatum ihrer Software
+softwareVersion: "0.1.0"    # Version ihrer Software
+releaseDate: "2026-12-08"    # Veröffentlichungsdatum ihrer Software
 #platforms:    # Unterstützte Plattformen. Mögliche Angaben: web, windows, mac, linux, ios, android
 #  - linux
 #  - windows
 #  - mac
 #usedBy:    # Prominente Nutzung Ihrer Software / Wer nutzt Ihre Sotware bereits?
 #  - Zendis
-categories:    # Kategorien, die Ihre Software beschreiben 
-  - energy-planning
+categories: # Kategorien, die Ihre Software beschreiben
+  - smart-city
 developmentStatus: development    # Entwicklungsstatus (Mögliche Angaben: concept, development, beta, stable, obsolete)
 softwareType: "standalone/web"    # Typ (Mögliche Angaben: standalone/backend, standalone/desktop, standalone/iot, 
-                                      # standalone/mobile, standalone/web, standalone/other, addon, library, configurationFiles)
+# standalone/mobile, standalone/web, standalone/other, addon, library, configurationFiles)
 localisation:
   localisationReady: true
-  availableLanguages:    # Unterstützte Sprachen (gemäß IETF BCP 47 language tag)
+  availableLanguages: # Unterstützte Sprachen (gemäß IETF BCP 47 language tag)
     - de
     - en
 intendedAudience:
-    countries: # Länder (https://de.wikipedia.org/wiki/ISO-3166-1-Kodierliste), die der Zielgruppe entsprechen. In Kleinbuchstaben!
-        - "de"
-    scope: # Themenbereiche, die am ehsten denen Ihrer Software entsprechen. Die unterstützten Einträge finden sich unter https://yml.publiccode.tools/scope-list.html#scope-list. Es sind keine eigenen Einträge möglich
-        - "local-authorities"
-        - "environment"
+  countries: # Länder (https://de.wikipedia.org/wiki/ISO-3166-1-Kodierliste), die der Zielgruppe entsprechen. In Kleinbuchstaben!
+    - "de"
+  scope: # Themenbereiche, die am ehsten denen Ihrer Software entsprechen. Die unterstützten Einträge finden sich unter https://yml.publiccode.tools/scope-list.html#scope-list. Es sind keine eigenen Einträge möglich
+    - "local-authorities"
+    - "environment"
 description:
   de:
     genericName: "Szenarieneditor zur Energieplanung"    # Funktion ihre Projekts (max. 35 Zeichen, z.B. "Texteditor", "Textverarbeitung", "Webbrowser", "Chat")
@@ -48,18 +48,19 @@ description:
       - Wann lohnt sich ein Wärmenetz?
       - Welche Sanierungspotentiale sind vorhanden?
       - Wen kostet das wie viel?
-      Außerdem lässt sich mit Hilfe eines interaktiven Sanierungsrechners herausfinden können, welche Sanierungsmaßnahmen 
+      Außerdem lässt sich mit Hilfe eines interaktiven Sanierungsrechners herausfinden, welche Sanierungsmaßnahmen
       sich für einzelne Gebäude am schnellsten auszahlen.
       
-      Diese Version enthält noch keinen funktionsfähigen Datensatz und keine vollständige Pipeline zum Laden der Daten. 
-      Alle drei Teile (Frontend, Backend, Opt) lassen sich zwar erfolgreich erstellen und starten, doch die 
-      Backend- und Opt-Container starten derzeit ohne geladene Daten, und das Frontend zeigt Platzhalterinhalte an.
-      Dies ist ein erwartetes Verhalten, da ein Teil der Daten, die für die Ausführung einer vollständigen
-      End-to-End-Demonstration erforderlich sind, aus internen institutionellen Quellen stammt, die nicht zusammen mit diesem
-      Repository veröffentlicht werden können. Soweit möglich, werden Verweise auf öffentlich zugängliche Datenquellen in 
-      Datei- und Variablennamen beibehalten, um zu erleichtern, selbst einen kompatiblen Datensatz zusammenzustellen.
-      Ein minimales Funktionsbeispiel mit einem lauffähigen Datensatz ist für eine zukünftige Version geplant.
-      
+      Das Repository enthält selbst keine Daten, alle benötigten Eingangsdaten sind jedoch frei verfügbar. Welche
+      Datensätze benötigt werden, wo sie heruntergeladen werden können und wie die Dateien abgelegt werden müssen,
+      beschreibt die README unter backend/mount-data/raw_data/. Alle vier Dienste (Frontend, Backend, Optimierung und
+      Datenbank) lassen sich mit Docker Compose erstellen und starten. Anschließend verarbeitet das Backend die
+      heruntergeladenen Rohdaten, füllt damit die Datenbank und erzeugt einen Seed-Dump, der bei jedem weiteren Start
+      automatisch geladen wird. Die einzelnen Schritte beschreibt die TECHNICAL_README.
+
+      Dieses Projekt wurde im Rahmen des Smart Cities Programms Deutschland
+      entwickelt und durch die KfW Bankengruppe finanziert.
+
 
     # features:    # Auflistung der Features ihrer Software
     #   - Das erste Feature 
@@ -69,7 +70,7 @@ description:
     #   - .opencode/screenshots/sshot2.jpg
     #   - .opencode/screenshots/sshot3.jpg
   en:
-    genericName: "Szenario editor for energy planning"    # Funktion ihre Projekts (max. 35 Zeichen, z.B. "Texteditor", "Textverarbeitung", "Webbrowser", "Chat")
+    genericName: "Scenario editor for energy planning"    # Funktion ihre Projekts (max. 35 Zeichen, z.B. "Texteditor", "Textverarbeitung", "Webbrowser", "Chat")
     shortDescription: >    # Kurze Beschreibung AUF ENGLISCH (Maximal 150 Zeichen)
       The scenario editor shows how different energy supply concepts affect an urban district.
     longDescription: >    # Ausführliche Beschreibung AUF ENGLISCH (zwischen 500 und 10000 Zeichen)
@@ -92,15 +93,14 @@ description:
       In addition, an interactive renovation calculator can be used to determine which renovation measures 
       will pay off the fastest for individual buildings.
       
-      This release does not yet include a working dataset or a complete data-loading pipeline. All three services
-      (frontend, backend, opt) will build and start successfully, but the backend and opt containers currently start
-      with no data loaded, and the frontend will display placeholder content.
-      This is expected behavior as some of the data required to run a full
-      end-to-end demonstration comes from internal institutional sources that cannot be published alongside this
-      repository. Where possible, references to publicly available data sources are kept in file and variable names
-      to make it easier to assemble a compatible dataset yourself.
-      A minimal working example with a runnable dataset is planned for a future release.
+      The repository itself contains no data, but all required input data is openly available. The README in
+      backend/mount-data/raw_data/ lists which datasets are needed, where to download them and where to store the
+      files. All four services (frontend, backend, optimization and database) build and start with Docker Compose.
+      The backend then processes the downloaded raw data, fills the database with it and writes a seed dump that is
+      loaded automatically on every later start. The TECHNICAL_README describes the individual steps.
 
+      This project was developed as part of the Smart Cities programme Germany
+      and funded by KfW Bankengruppe.
     # features:    # Auflistung der Features ihrer Software
     #   - First feature
     #   - A second different feature
@@ -112,13 +112,23 @@ legal:
   license: MIT    # Die Open-Source-Lizenz ihrer Software 
 maintenance:
   type: "none"    # Art der Betreuung der Software (Mögliche Angaben: internal, contract, community, none)
-  contacts:    # Auflistung von Kontakten, welche ihre Software betreuen
-    - name: "Alexander Frings"
-      email: "frings@dbvis.inf.uni-konstanz.de"
-    - name: "Carl Eggen"
-      email: "carl.eggen@uni-konstanz.de"
+  #contacts:    # Auflistung von Kontakten, welche ihre Software betreuen
+  #  - name: "Carl Eggen"
+  #    email: "carl.eggen@uni-konstanz.de"
   # contractors:    # Vertragspartner:innen
   #   - name: ZenDis
   #     email: "hallo@zendis.de"
   #     website: "zendis.de"
   #     until: "2023-01-01"
+usedBy: # Hier nutzende Ämter, Unternehmen etc. Eintragen
+  - name: Stadt Konstanz
+    url: https://www.konstanz.de/start
+  - name: Stadtwerke Konstanz
+    url: https://www.stadtwerke-konstanz.de/
+fundedBy:
+  - name: KfW Bankengruppe
+    url: https://www.kfw.de
+  - name: Smart Cities Modellprojekte
+    url: https://www.bmi.bund.de/smart-cities
+  - name: Stadt Konstanz
+    url: https://www.konstanz.de

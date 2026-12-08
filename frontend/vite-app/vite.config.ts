@@ -1,6 +1,7 @@
 import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import svgr from 'vite-plugin-svgr';
 
 // Read envs for dev server (these are provided by docker-compose)
 const DEV_HOST = process.env.VITE_DEV_HOST ?? '0.0.0.0'             // where Vite binds
@@ -16,6 +17,7 @@ export default defineConfig({
     plugins: [
         react(),
         tailwindcss(),
+        svgr()
     ],
     clearScreen: false,
     server: {

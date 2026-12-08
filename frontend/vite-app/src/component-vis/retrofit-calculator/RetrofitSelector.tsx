@@ -1,255 +1,207 @@
 import React, {useMemo} from "react";
 
 import '../retrofit-calculator/retrofit.css';
-import {InputHouseDataResponse, RetrofitCostsUserParameters, RetrofitDataResponse} from "../../api-handler/optimization-data-types.ts";
+import {
+    BaseEnvelopeResponse,
+    InputHouseDataResponse,
+    MeasureCatalogResponse,
+    RebuildHouseOptions,
+    RetrofitCostsUserParameters,
+    RetrofitDataResponse
+} from "../../api-handler/optimization-data-types.ts";
 import {SelectOption} from "../../component-ui/ui-helper/types.ts";
 
 import {
-    Select,
-    InputNumber,
-    Space,
-    Collapse,
-    Checkbox,
-    Segmented,
     Button,
+    Collapse,
     type CollapseProps,
-    CheckboxChangeEvent
+    InputNumber,
+    Select,
+    Space,
+    Tag
 } from 'antd';
-import {useTranslationContext} from "../../translation-handler-context/translation-context.tsx";
+
 import {RightOutlined} from "@ant-design/icons";
+import {useTranslationContext} from "../../translation-handler/translation-context.tsx";
+import RetrofitEnvelopeElementEditor from "./RetrofitEnvelopeElementEditor.tsx";
+import RetrofitMeasureStatus, {MeasureStatus, statusFromFlags} from "./RetrofitMeasureStatus.tsx";
+import type {RetrofitReference} from "./RetrofitWrapper.tsx";
+import {ExplainerTerm} from "../../component-ui/ui-helper/info-icon/ExplainerTerm.tsx";
+import {ExplainerInfoText} from "../../component-ui/ui-helper/info-icon/ExplainerInfo.tsx";
+import type {ExplainerKey} from "../../component-ui/ui-helper/info-icon/texts/index.ts";
 
 
-const ENVELOPE_LOC_OPTIONS: Partial<Record<string, string[]>> = {
-    roof:     ['ext', 'int'],
-    ext_wall: ['ext', 'int'],
-};
+const ENVELOPE_KEYS: (keyof BaseEnvelopeResponse)[] = [
+    'roof', 'ceiling', 'ext_wall', 'basem_wall', 'ground_wall',
+    'floor', 'cellar_ceiling', 'window', 'roof_window', 'door',
+];
 
-const ENVELOPE_SPEC_OPTIONS: Record<string, Record<string, string[]>> = {
-    roof:        { ext: ['pitched', 'horizontal'], int: ['accessible', 'nonaccessible'] },
-    floor:       { int: ['cellar', 'soil'] },
-    window:      { ext: ['2WSV', 'PH'] },
-    roof_window: { ext: ['SFH', 'MFH'] },
-    door:        { ext: ['SFH', 'MFH'] },
-};
+interface CostField {
+    key: keyof RetrofitCostsUserParameters,
+    label: string,
+    unit: string,
+    decimals: number,
+    min: number,
+    scale?: number
+}
 
-const ENVELOPE_HAS_D = new Set(['roof', 'ext_wall', 'basem_wall', 'floor']);
+interface CostSection {
+    title?: string,
+    fields: CostField[]
+}
 
 interface RetrofitSelectorProps {
     houseLookup: Map<string, InputHouseDataResponse>,
     measuresLookup: Map<string, RetrofitDataResponse>,
-    measuresLookupUsual: Map<string, RetrofitDataResponse>,
+    reference: RetrofitReference,
+    measureCatalog: MeasureCatalogResponse,
     selectedHouseOption: SelectOption,
     handleCustomHouseChange: (path: string, value: unknown) => void,
     handleCustomMeasureChange: (path: string, value: unknown) => void,
+    handleRebuild: (iwuSize: string, iwuAge: string, changedOptions?: RebuildHouseOptions) => void,
     costParams: RetrofitCostsUserParameters,
     defaultCostParams: RetrofitCostsUserParameters,
     handleCostParamChange: (key: keyof RetrofitCostsUserParameters, value: number) => void,
     handleResetCostParams: () => void,
-    minWidth: number,
 }
 
 const RetrofitSelector: React.FC<RetrofitSelectorProps> = (
     {
         houseLookup,
         measuresLookup,
-        measuresLookupUsual,
+        reference,
+        measureCatalog,
         selectedHouseOption,
         handleCustomHouseChange,
         handleCustomMeasureChange,
+        handleRebuild,
         costParams,
         defaultCostParams,
         handleCostParamChange,
         handleResetCostParams,
-        minWidth
     }: RetrofitSelectorProps
 ) => {
 
-    const { t, tl, numberFormatHelper } = useTranslationContext();
+    const {t, tl, numberFormatHelper, numberParseHelper} = useTranslationContext();
 
     const currHouseData: InputHouseDataResponse | undefined = useMemo(
         () => houseLookup.get(selectedHouseOption.value),
         [selectedHouseOption, houseLookup]
     );
 
+    // attic state only matters for pitched parts
+    const hasPitchedRoof = Object.values(currHouseData?.part_roof_types ?? {}).some(type => type !== "FR");
+
     const currMeasuresData: RetrofitDataResponse | undefined = useMemo(
         () => measuresLookup.get(selectedHouseOption.value),
         [selectedHouseOption, measuresLookup]
     );
 
-    const buildingTypeOptions: Record<string, SelectOption> = {
-        "EFH": { label: t(tl.buildingType.SFH), value: "EFH" },
-        "MFH": { label: t(tl.buildingType.MFH), value: "MFH" },
-        "RH": { label: t(tl.buildingType.TH), value: "RH" },
-        "HH": { label: t(tl.buildingType.AB), value: "HH" },
-        "SFH": { label: t(tl.buildingType.SFH), value: "SFH" },
-        "TH": { label: t(tl.buildingType.TH), value: "TH" },
-        "AB": { label: t(tl.buildingType.AB), value: "AB" },
-    }
+    // filter on the reference, so editing an area to 0 doesn't hide the element
+    const envelopeKeys = useMemo(
+        () => ENVELOPE_KEYS.filter(key => reference.house.envl[key].A.total > 0),
+        [reference]
+    );
 
-    const ageClassOptions = useMemo<Record<string, SelectOption>>(() => ({
-        "A": { label: t(tl.buildingAgeClass.A), value: "A" },
-        "B": { label: t(tl.buildingAgeClass.B), value: "B" },
-        "C": { label: t(tl.buildingAgeClass.C), value: "C" },
-        "D": { label: t(tl.buildingAgeClass.D), value: "D" },
-        "E": { label: t(tl.buildingAgeClass.E), value: "E" },
-        "F": { label: t(tl.buildingAgeClass.F), value: "F" },
-        "G": { label: t(tl.buildingAgeClass.G), value: "G" },
-        "H": { label: t(tl.buildingAgeClass.H), value: "H" },
-        "I": { label: t(tl.buildingAgeClass.I), value: "I" },
-        "J": { label: t(tl.buildingAgeClass.J), value: "J" },
-        "K": { label: t(tl.buildingAgeClass.K), value: "K" },
-        "L": { label: t(tl.buildingAgeClass.L), value: "L" },
-    }), [t, tl]);
+    const buildingTypeLabels = useMemo<Record<string, string>>(() => Object.fromEntries(
+        Object.entries(tl.buildingType).map(([key, path]) => [key, t(path)])
+    ), [t, tl]);
+
+    const ageClassLabels = useMemo<Record<string, string>>(() => Object.fromEntries(
+        Object.entries(tl.buildingAgeClass).map(([key, path]) => [key, t(path)])
+    ), [t, tl]);
 
 
-
-    const locLabels = useMemo<Record<string, string>>(() => ({
-        ext: t(tl.measureLabels.loc_ext),
-        int: t(tl.measureLabels.loc_int),
-    }), [t, tl]);
-
-    const specLabels = useMemo<Record<string, string>>(() => ({
-        pitched:       t(tl.measureLabels.spec_pitched),
-        horizontal:    t(tl.measureLabels.spec_horizontal),
-        accessible:    t(tl.measureLabels.spec_accessible),
-        nonaccessible: t(tl.measureLabels.spec_nonaccessible),
-        cellar:        t(tl.measureLabels.spec_cellar),
-        soil:          t(tl.measureLabels.spec_soil),
-        '2WSV':        t(tl.measureLabels.spec_2WSV),
-        PH:            t(tl.measureLabels.spec_PH),
-        SFH:           t(tl.measureLabels.spec_SFH),
-        MFH:           t(tl.measureLabels.spec_MFH),
-    }), [t, tl]);
-
-    const renderEnvelopeRetrofitFields = (element: string): React.ReactNode => {
-        if (!currMeasuresData) return null;
-        const elemData = currMeasuresData.envl[element as keyof RetrofitDataResponse['envl']];
-        const locOptions = ENVELOPE_LOC_OPTIONS[element];
-        const currentLoc = elemData.loc_ins;
-        const specOptions = ENVELOPE_SPEC_OPTIONS[element]?.[currentLoc] ?? null;
-
-        const origId = String(currMeasuresData.id);
-        const usualElem = measuresLookupUsual.get(origId)?.envl[element as keyof RetrofitDataResponse['envl']];
-        const advancedElem = measuresLookup.get(origId)?.envl[element as keyof RetrofitDataResponse['envl']];
-
-        const applyDPreset = (usual: boolean) => {
-            const src = usual ? usualElem : advancedElem;
-            if (!src) return;
-            handleCustomMeasureChange(`envl.${element}.d`, src.d);
-            handleCustomMeasureChange(`envl.${element}.U`, src.U);
-        };
-
-        const selectedDPreset: string | undefined =
-            elemData.d === usualElem?.d ? "usual" :
-            elemData.d === advancedElem?.d ? "advanced" :
-            undefined;
-
-        return (
-            <>
-                {ENVELOPE_HAS_D.has(element) && usualElem && advancedElem && (
-                    <div className="field-group">
-                        <label>{t(tl.retroFitSelector.insulation_thickness)}</label>
-                        <Segmented
-                            value={selectedDPreset}
-                            options={[
-                                { value: "usual",    label: `${Math.round((usualElem.d ?? 0) * 100)} cm` },
-                                { value: "advanced", label: `${Math.round((advancedElem.d ?? 0) * 100)} cm` },
-                            ]}
-                            onChange={(v) => applyDPreset(v === "usual")}
-                            block
-                            size="small"
-                        />
-                    </div>
-                )}
-                {locOptions && locOptions.length > 1 && (
-                    <div className="field-group">
-                        <label>{t(tl.retroFitSelector.insulation_placement)}</label>
-                        <Select
-                            value={{ value: currentLoc, label: locLabels[currentLoc] }}
-                            options={locOptions.map(loc => ({ value: loc, label: locLabels[loc] }))}
-                            style={{ width: "100%" }}
-                            popupMatchSelectWidth={false}
-                            onChange={(_, option) => {
-                                const newLoc = (option as SelectOption).value;
-                                const newSpecOptions = ENVELOPE_SPEC_OPTIONS[element]?.[newLoc];
-                                handleCustomMeasureChange(`envl.${element}.loc_ins`, newLoc);
-                                if (newSpecOptions) {
-                                    handleCustomMeasureChange(`envl.${element}.spec`, newSpecOptions[0]);
-                                }
-                            }}
-                        />
-                    </div>
-                )}
-                {specOptions && (
-                    <div className="field-group">
-                        <label>{t(tl.retroFitSelector.insulation_spec)}</label>
-                        <Select
-                            value={{ value: elemData.spec ?? undefined, label: elemData.spec ? specLabels[elemData.spec] : undefined }}
-                            options={specOptions.map(spec => ({ value: spec, label: specLabels[spec] }))}
-                            style={{ width: "100%" }}
-                            popupMatchSelectWidth={false}
-                            onChange={(selected) => {
-                                handleCustomMeasureChange(`envl.${element}.spec`, selected);
-                                if (element === 'window') {
-                                    const src = selected.value === '2WSV' ? usualElem : selected.value === 'PH' ? advancedElem : undefined;
-                                    if (src) {
-                                        handleCustomMeasureChange(`envl.${element}.U`, src.U);
-                                        if (src.g != null) handleCustomMeasureChange(`envl.${element}.g`, src.g);
-                                    }
-                                }
-                            }}
-                        />
-                    </div>
-                )}
-            </>
-        );
+    // h_peri and hydr are toggled together as one heating measure
+    const handleHeatingStatusChange = (next: MeasureStatus) => {
+        for (const key of ["h_peri", "hydr"]) {
+            handleCustomMeasureChange(`pre_applied.other.${key}`, next === "pre");
+            handleCustomMeasureChange(`to_apply.other.${key}`, next === "planned");
+        }
     };
 
-    const envelopeKeys = ['roof', 'ext_wall', 'basem_wall', 'floor', 'window', 'roof_window', 'door'] as const;
-
-    const renderMeasureCheckboxGroup = (prefix: 'pre_applied' | 'to_apply'): React.ReactNode => {
-        if (!currMeasuresData) return null;
-        return (
-            <div className="field-group" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {envelopeKeys.map(key => (
-                    <Checkbox
-                        key={key}
-                        checked={currMeasuresData[prefix].envl[key]}
-                        onChange={(e: CheckboxChangeEvent) =>
-                            handleCustomMeasureChange(`${prefix}.envl.${key}`, e.target.checked)
-                        }
-                    >
-                        <span style={{ fontWeight: currMeasuresData[prefix].envl[key] ? 700 : 400 }}>
-                            {t(tl.measureLabels[key])}
-                        </span>
-                    </Checkbox>
-                ))}
-                <Checkbox
-                    checked={currMeasuresData[prefix].other.h_peri}
-                    onChange={(e: CheckboxChangeEvent) => {
-                        handleCustomMeasureChange(`${prefix}.other.h_peri`, e.target.checked);
-                        handleCustomMeasureChange(`${prefix}.other.hydr`, e.target.checked);
-                    }}
-                >
-                    <span style={{ fontWeight: currMeasuresData[prefix].other.h_peri ? 700 : 400 }}>
-                        {t(tl.measureLabels.heating)}
-                    </span>
-                </Checkbox>
-            </div>
-        );
-    };
-
-    const renderMeasureCard = (): React.ReactNode => {
+    const renderTechCard = (): React.ReactNode => {
         if (!currMeasuresData) return null;
         return (
             <div className="card">
-                <p style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>{t(tl.retroFitSelector.pre_applied)}</p>
-                {renderMeasureCheckboxGroup('pre_applied')}
-                <p style={{ fontWeight: 600, fontSize: '0.9rem', marginTop: '12px', marginBottom: '6px' }}>{t(tl.retroFitSelector.to_apply)}</p>
-                {renderMeasureCheckboxGroup('to_apply')}
+                <h2><ExplainerTerm term={tl.measureLabels.heating}/></h2>
+                <RetrofitMeasureStatus
+                    value={statusFromFlags(currMeasuresData.pre_applied.other.h_peri, currMeasuresData.to_apply.other.h_peri)}
+                    onChange={handleHeatingStatusChange}
+                />
             </div>
         );
     };
+
+    const sel = tl.retroFitSelector;
+    const pct = t(tl.units.percent);
+    const pctPa = t(tl.units.percent_pa);
+    const years = t(tl.units.years);
+    const euroKwh = t(tl.units.euro_kwh);
+    const costFieldGroups: { key: string, title: string, info?: ExplainerKey, sections: CostSection[] }[] = [
+        {
+            key: 'construction',
+            title: t(sel.costs_group_construction),
+            sections: [{
+                fields: [
+                    {key: 'i_con', label: t(sel.i_con), unit: '', decimals: 1, min: 0},
+                    {key: 'i_loc', label: t(sel.i_loc), unit: '', decimals: 3, min: 0},
+                    {key: 'acc', label: t(sel.acc), unit: pct, decimals: 1, min: 0, scale: 100},
+                ],
+            }],
+        },
+        {
+            key: 'energy',
+            title: t(sel.costs_group_energy),
+            info: 'energy_costs',
+            sections: [{
+                fields: [
+                    {key: 'price_heat', label: t(sel.price_heat), unit: euroKwh, decimals: 2, min: 0},
+                    {key: 'price_el', label: t(sel.price_el), unit: euroKwh, decimals: 2, min: 0},
+                ],
+            }],
+        },
+        {
+            key: 'hp',
+            title: t(sel.costs_group_hp),
+            sections: [{
+                fields: [
+                    {key: 'cop', label: t(sel.cop), unit: '', decimals: 1, min: 0.1},
+                    {key: 'beta_hp', label: t(sel.beta_hp), unit: years, decimals: 0, min: 1},
+                    {key: 'f_om_hp', label: t(sel.f_om_hp), unit: pctPa, decimals: 1, min: 0, scale: 100},
+                ],
+            }],
+        },
+        {
+            key: 'dh',
+            title: t(sel.costs_group_dh),
+            sections: [
+                {
+                    title: t(sel.costs_sub_dh_install),
+                    fields: [
+                        {key: 'beta_dh_install', label: t(sel.beta_dh_install), unit: years, decimals: 0, min: 1},
+                        {key: 'f_om_dh_install', label: t(sel.f_om_dh_install), unit: pctPa, decimals: 1, min: 0, scale: 100},
+                    ],
+                },
+                {
+                    title: t(sel.costs_sub_dh_connect),
+                    fields: [
+                        {key: 'beta_dh_connect', label: t(sel.beta_dh_connect), unit: years, decimals: 0, min: 1},
+                        {key: 'f_om_dh_connect', label: t(sel.f_om_dh_connect), unit: pctPa, decimals: 1, min: 0, scale: 100},
+                    ],
+                },
+            ],
+        },
+        {
+            key: 'finance',
+            title: t(sel.costs_group_finance),
+            sections: [{
+                fields: [
+                    {key: 'delta', label: t(sel.delta), unit: pct, decimals: 1, min: 0, scale: 100},
+                ],
+            }],
+        },
+    ];
 
     const items: CollapseProps['items'] = [
         {
@@ -260,40 +212,64 @@ const RetrofitSelector: React.FC<RetrofitSelectorProps> = (
                     <h2>
                         {t(tl.retroFitSelector.build_type)}
                     </h2>
-                    <div className="field-group">
-                        <label>
-                            {t(tl.retroFitSelector.build_type_iwu)}
-                        </label>
-                        <Select
-                            value={buildingTypeOptions[currHouseData.iwu_size]}
-                            options={Object.values(buildingTypeOptions)
-                                .filter(s => s.value != "SFH" && s.value != "TH" && s.value != "AB")
-                                .map(opt => {return {...opt, disabled: true}})
-                            }
-                            style={{ width: "100%" }}
-                            popupMatchSelectWidth={false}
-                            onChange={(_, option) => {
-                                handleCustomHouseChange("iwu_size", (option as SelectOption).value)}
-                            }
-                        />
-                    </div>
-                    <div className="field-group">
-                        <label>
-                            {t(tl.retroFitSelector.build_age)}
-                        </label>
-                        <Select
-                            value={ageClassOptions[currHouseData.iwu_age]}
-                            options={
-                            Object.values(ageClassOptions).map(opt => {
-                                return {...opt, disabled: true}})
-                            }
-                            style={{ width: "100%" }}
-                            popupMatchSelectWidth={false}
-                            onChange={(_, option) => {
-                                handleCustomHouseChange("iwu_age", (option as SelectOption).value)}
-                            }
-                        />
-                    </div>
+                    {[
+                        {
+                            label: t(tl.retroFitSelector.build_type_iwu),
+                            value: currHouseData.iwu_size,
+                            labels: buildingTypeLabels,
+                            onChange: (size: string) => handleRebuild(size, currHouseData.iwu_age),
+                        },
+                        {
+                            label: t(tl.retroFitSelector.build_age),
+                            value: currHouseData.iwu_age,
+                            labels: ageClassLabels,
+                            onChange: (age: string) => handleRebuild(currHouseData.iwu_size, age),
+                        },
+                        ...(hasPitchedRoof && currHouseData.attic_heated != undefined ? [{
+                            label: t(tl.retroFitSelector.attic),
+                            value: currHouseData.attic_heated ? "heated" : "unheated",
+                            labels: {
+                                heated: t(tl.retroFitSelector.heated),
+                                unheated: t(tl.retroFitSelector.unheated),
+                            },
+                            onChange: (state: string) => handleRebuild(
+                                currHouseData.iwu_size, currHouseData.iwu_age, {atticHeated: state === "heated"}),
+                        }] : []),
+                        {
+                            label: t(tl.retroFitSelector.heritage),
+                            value: currHouseData.heritage_protected ? "protected" : "not_protected",
+                            labels: {
+                                protected: t(tl.retroFitSelector.protected),
+                                not_protected: t(tl.retroFitSelector.not_protected),
+                            },
+                            onChange: (state: string) => handleRebuild(
+                                currHouseData.iwu_size, currHouseData.iwu_age,
+                                {heritageProtected: state === "protected"}),
+                        },
+                    ].map(row => (
+                        <div key={row.label} className="field-group">
+                            <label>{row.label}</label>
+                            <Select
+                                value={row.value}
+                                options={Object.entries(row.labels).map(([value, label]) => ({value, label}))}
+                                onChange={row.onChange}
+                                style={{width: "100%"}}
+                            />
+                        </div>
+                    ))}
+                    {[
+                        currHouseData.has_cellar != undefined && {
+                            label: t(tl.retroFitSelector.cellar),
+                            value: t(currHouseData.has_cellar
+                                ? tl.retroFitSelector.unheated
+                                : tl.retroFitSelector.not_present),
+                        },
+                    ].filter((row): row is { label: string, value: string } => !!row).map(row => (
+                        <div key={row.label} className="field-group field-group--inline">
+                            <label>{row.label}</label>
+                            <span style={{textAlign: "right"}}>{row.value}</span>
+                        </div>
+                    ))}
                     <h2>
                         {t(tl.retroFitSelector.dimensions)}
                     </h2>
@@ -301,16 +277,16 @@ const RetrofitSelector: React.FC<RetrofitSelectorProps> = (
                         <label>
                             {t(tl.retroFitSelector.floor_space)}
                         </label>
-                        <Space.Compact style={{ width: "100%" }}>
+                        <Space.Compact style={{width: "100%"}}>
                             <InputNumber
                                 value={(currHouseData.A_living)}
-                                style={{ width: "100%" }}
+                                style={{width: "100%"}}
                                 min={0}
                                 formatter={(value) => {
-                                    return numberFormatHelper(value)
+                                    return numberFormatHelper(value, 0)
                                 }}
                                 parser={(value) => {
-                                    return parseFloat(value ?? "0")
+                                    return numberParseHelper(value)
                                 }}
                                 onChange={(value) => handleCustomHouseChange("A_living", value)}
                             />
@@ -323,16 +299,16 @@ const RetrofitSelector: React.FC<RetrofitSelectorProps> = (
                         <label>
                             {t(tl.retroFitSelector.heated_floors)}
                         </label>
-                        <Space.Compact style={{ width: "100%" }}>
+                        <Space.Compact style={{width: "100%"}}>
                             <InputNumber
                                 value={currHouseData.n_f}
-                                style={{ width: "100%" }}
+                                style={{width: "100%"}}
                                 min={1}
                                 formatter={(value) => {
                                     return numberFormatHelper(value, 0)
                                 }}
                                 parser={(value) => {
-                                    return parseFloat(value ?? "0")
+                                    return numberParseHelper(value)
                                 }}
                                 onChange={(value) => handleCustomHouseChange("n_f", value)}
                             />
@@ -345,16 +321,16 @@ const RetrofitSelector: React.FC<RetrofitSelectorProps> = (
                         <label>
                             {t(tl.retroFitSelector.res_units)}
                         </label>
-                        <Space.Compact style={{ width: "100%" }}>
+                        <Space.Compact style={{width: "100%"}}>
                             <InputNumber
                                 value={currHouseData.n_hu}
-                                style={{ width: "100%" }}
+                                style={{width: "100%"}}
                                 min={1}
                                 formatter={(value) => {
                                     return numberFormatHelper(value, 0)
                                 }}
                                 parser={(value) => {
-                                    return parseFloat(value ?? "0")
+                                    return numberParseHelper(value)
                                 }}
                                 onChange={(value) => handleCustomHouseChange("n_hu", value)}
                             />
@@ -367,81 +343,104 @@ const RetrofitSelector: React.FC<RetrofitSelectorProps> = (
             ),
         },
         {
-            key: 'measures',
-            label: t(tl.retroFitSelector.measures_panel),
-            children: renderMeasureCard(),
-        },
-        {
             key: 'envelope',
             label: t(tl.retroFitSelector.hull),
-            children: currHouseData && (
+            children: currHouseData && currMeasuresData && (
                 <div className="card">
                     <Collapse
                         ghost
                         size="small"
                         defaultActiveKey={[]}
-                        items={(['roof', 'ext_wall', 'basem_wall', 'floor', 'window', 'roof_window', 'door'] as const).map(element => ({
-                            key: element,
-                            label: t(tl.measureLabels[element]),
-                            children: (
-                                <>
-                                    <div className="field-group">
-                                        <label>{t(tl.retroFitSelector.area_full)}</label>
-                                        <Space.Compact style={{ width: "100%" }}>
-                                            <InputNumber
-                                                value={currHouseData.envl[element].A.total}
-                                                style={{ width: "100%" }}
-                                                min={0}
-                                                formatter={(value) => numberFormatHelper(value)}
-                                                parser={(value) => parseFloat(value ?? "0")}
-                                                onChange={(value) => handleCustomHouseChange(`envl.${element}.A.total`, value)}
-                                            />
-                                            <Space.Addon>{t(tl.units.sqm)}</Space.Addon>
-                                        </Space.Compact>
-                                    </div>
-                                    {renderEnvelopeRetrofitFields(element)}
-                                </>
-                            ),
-                        }))}
+                        items={envelopeKeys.map(element => {
+                            const status = statusFromFlags(
+                                currMeasuresData.pre_applied.envl[element],
+                                currMeasuresData.to_apply.envl[element],
+                            );
+                            return {
+                                key: element,
+                                label: (
+                                    <span>
+                                        <ExplainerTerm term={tl.measureLabels[element]}/>
+                                        {status !== "none" && (
+                                            <Tag
+                                                color={status === "planned" ? "blue" : "default"}
+                                                style={{marginLeft: 8}}
+                                            >
+                                                {t(status === "planned"
+                                                    ? tl.retroFitSelector.status_planned
+                                                    : tl.retroFitSelector.status_pre)}
+                                            </Tag>
+                                        )}
+                                    </span>
+                                ),
+                                children: (
+                                    <RetrofitEnvelopeElementEditor
+                                        element={element}
+                                        houseElem={currHouseData.envl[element]}
+                                        measureElem={currMeasuresData.envl[element]}
+                                        catalogEntry={measureCatalog[element]}
+                                        allowedSpecs={currHouseData.allowed_specs?.[element]}
+                                        usualInsulation={reference.usual.envl[element].insulation[0]}
+                                        advancedInsulation={reference.advanced.envl[element].insulation[0]}
+                                        usualSpec={reference.usual.envl[element].spec}
+                                        status={status}
+                                        handleCustomHouseChange={handleCustomHouseChange}
+                                        handleCustomMeasureChange={handleCustomMeasureChange}
+                                    />
+                                ),
+                            };
+                        })}
                     />
                 </div>
             ),
+        },
+        {
+            key: 'tech',
+            label: t(tl.retroFitSelector.tech_panel),
+            children: renderTechCard(),
         },
         {
             key: 'costs',
             label: t(tl.retroFitSelector.costs_panel),
             children: (
                 <div className="card">
-                    {(
-                        [
-                            { key: 'i_con',      label: t(tl.retroFitSelector.i_con),      unit: '',                   decimals: 1, min: 0 },
-                            { key: 'i_loc',      label: t(tl.retroFitSelector.i_loc),      unit: '',                   decimals: 3, min: 0 },
-                            { key: 'acc',        label: t(tl.retroFitSelector.acc),        unit: t(tl.units.percent),  decimals: 1, min: 0, scale: 100 },
-                            { key: 'price_heat', label: t(tl.retroFitSelector.price_heat), unit: t(tl.units.euro_kwh), decimals: 2, min: 0 },
-                            { key: 'price_el',   label: t(tl.retroFitSelector.price_el),   unit: t(tl.units.euro_kwh), decimals: 2, min: 0 },
-                            { key: 'cop',        label: t(tl.retroFitSelector.cop),        unit: '',                   decimals: 1, min: 0.1 },
-                        ] as { key: keyof RetrofitCostsUserParameters, label: string, unit: string, decimals: number, min: number, scale?: number }[]
-                    ).map(({ key, label, unit, decimals, min, scale }) => (
-                        <div key={key} className="field-group">
-                            <label>{label}</label>
-                            <Space.Compact style={{ width: "100%" }}>
-                                <InputNumber
-                                    value={scale ? costParams[key] * scale : costParams[key]}
-                                    style={{ width: "100%" }}
-                                    min={min}
-                                    formatter={(v) => numberFormatHelper(v, decimals)}
-                                    parser={(v) => parseFloat(v ?? "0")}
-                                    onChange={(v) => v !== null && handleCostParamChange(key, scale ? v / scale : v)}
-                                />
-                                {unit && <Space.Addon style={{ whiteSpace: 'nowrap' }}>{unit}</Space.Addon>}
-                            </Space.Compact>
-                        </div>
-                    ))}
+                    <Collapse
+                        ghost
+                        size="small"
+                        defaultActiveKey={[]}
+                        items={costFieldGroups.map(group => ({
+                            key: group.key,
+                            label: group.info
+                                ? <ExplainerInfoText info={group.info}>{group.title}</ExplainerInfoText>
+                                : group.title,
+                            children: group.sections.map((section, i) => (
+                                <React.Fragment key={i}>
+                                    {section.title && <h3>{section.title}</h3>}
+                                    {section.fields.map(({key, label, unit, decimals, min, scale}) => (
+                                        <div key={key} className="field-group">
+                                            <label>{label}</label>
+                                            <Space.Compact style={{width: "100%"}}>
+                                                <InputNumber
+                                                    value={scale ? costParams[key] * scale : costParams[key]}
+                                                    style={{width: "100%"}}
+                                                    min={min}
+                                                    formatter={(v) => numberFormatHelper(v, decimals)}
+                                                    parser={(v) => numberParseHelper(v)}
+                                                    onChange={(v) => v !== null && handleCostParamChange(key, scale ? v / scale : v)}
+                                                />
+                                                {unit && <Space.Addon style={{whiteSpace: 'nowrap'}}>{unit}</Space.Addon>}
+                                            </Space.Compact>
+                                        </div>
+                                    ))}
+                                </React.Fragment>
+                            )),
+                        }))}
+                    />
                     {(() => {
                         const isModified = (Object.keys(defaultCostParams) as (keyof RetrofitCostsUserParameters)[])
                             .some(k => costParams[k] !== defaultCostParams[k]);
                         return (
-                            <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
+                            <div style={{marginTop: 8, display: 'flex', justifyContent: 'flex-end'}}>
                                 <Button
                                     size="small"
                                     type={isModified ? 'primary' : 'default'}
@@ -461,16 +460,18 @@ const RetrofitSelector: React.FC<RetrofitSelectorProps> = (
         <>
             {currHouseData && (
                 <div className="container">
+                    {/* every panel is its own card, styled like the result cards (retrofit.css) */}
                     <Collapse
+                        className="retrofit-sidebar-collapse"
+                        bordered={false}
                         accordion={false}
                         defaultActiveKey={[]}
                         items={items}
-                        style={{ background: "#add8f60f", minWidth: minWidth - 2 + "px" }}
                         expandIconPlacement="end"
-                        expandIcon={({ isActive }) => (
+                        expandIcon={({isActive}) => (
                             <RightOutlined
                                 rotate={isActive ? 90 : 0}
-                                style={{fontSize: 24, display: "flex", alignSelf: "center" }}
+                                style={{fontSize: 14}}
                             />
                         )}
                     />

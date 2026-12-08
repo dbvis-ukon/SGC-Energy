@@ -1,23 +1,14 @@
 import {Layout as FlexLayout} from "flexlayout-react";
 import {factory} from "./WidgetFactory.tsx";
-import {useLayout} from "./flex-layout-context/LayoutManagerContext.tsx";
+import {useLayout} from "./flex-layout-context/layout-hooks.ts";
 
 
 const MainFlexLayout = () => {
-    const {
-        currLayoutModel,
-        handleModelChange,
-        version
-    } = useLayout();
-
+    const {currLayoutModel, layoutRef} = useLayout();
 
     return (
-        <div style={{height: "100vh", overflow: "hidden"}} key={version}>
-            <FlexLayout model={currLayoutModel} factory={factory} onModelChange={handleModelChange}/>
-        </div>
+        <FlexLayout ref={layoutRef} model={currLayoutModel} factory={factory}/>
     );
-
-
 };
 
 

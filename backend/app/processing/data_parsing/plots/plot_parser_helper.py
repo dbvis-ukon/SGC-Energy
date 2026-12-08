@@ -10,8 +10,8 @@ from shapely import Polygon, MultiPolygon
 from shapely.geometry.base import BaseGeometry
 
 from app.config.base_paths import RAW_DATA_PATH
-from app.processing.data_parsing.geo_projections_config import LOCALIZED_CRS
 from app.processing.data_parsing.plots.plot_types import DistrictAreaUse, PlotData, BuildingData
+from app.processing.geo_helper import LOCALIZED_CRS
 
 
 # Handle nan stemming from dataframes
@@ -95,7 +95,7 @@ def filter_plot_data(
         new_area_use = DistrictAreaUse(
             id=idx,
             geometry=row['geometry'],
-            old_identifier=row['oid'],
+            alkis_id=row['oid'],
             name=to_optional_str(row['name']),
             last_update=to_optional_str(row['aktualit']),
             area_use=row["nutzart"],
@@ -120,8 +120,8 @@ def filter_plot_data(
         new_plot = PlotData(
             id=idx,
             geometry=row['geometry'],
-            old_identifier=row['flstkennz'],
-            plot_identifier=row['flurstnr'],
+            plot_identifier=row['flstkennz'],
+            short_id=row['flurstnr'],
             name=to_optional_str(row['name']),
             area_use=row['nutzart'],
             description=to_optional_str(row['bez']),
@@ -142,7 +142,7 @@ def filter_plot_data(
             new_building = BuildingData(
                 id=next_id,
                 geometry=poly,
-                old_identifier=row["oid"],
+                alkis_id=row["oid"],
                 name=to_optional_str(row['name']),
                 building_use=to_optional_str(row["funktion"]),
                 description=row["gebnutzbez"],

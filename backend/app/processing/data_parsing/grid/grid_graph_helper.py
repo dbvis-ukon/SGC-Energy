@@ -1,6 +1,6 @@
+from app.data_models.base_data_types import NodeId_int, CoordToNodeMap, NodePairToEdgeMapType
 from app.processing.data_parsing.grid.grid_geometry_matching_helper import match_path_segment, verify_graph_integrity
-from app.processing.data_parsing.grid.grid_types.graph_types import (GridEdge, NodePairToEdgeMapType, PathSegment,
-                                                                     CoordToNodeMap, NodeId_int, GridNode)
+from app.processing.data_parsing.grid.grid_types.graph_types import (PathSegment, GridNode, GridEdge)
 
 
 def create_fully_connected_graph(all_points: dict[NodeId_int, GridNode],

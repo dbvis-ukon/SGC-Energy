@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 900" fill="none">
+    <!-- network: edges -->
+    <g stroke="#B9C5D4" stroke-width="1.5">
+        <path d="M548 160 L417 230 L477 360 L334 410 L393 520"/>
+        <path d="M417 230 L274 200 L334 410"/>
+        <path d="M548 160 L572 300 L477 360"/>
+        <path d="M572 300 L525 470 L393 520"/>
+
+        <path d="M274 200 L393 60 L572 60 L548 160"/>
+        <path d="M393 60 L417 230"/>
+        <path d="M274 200 L167 110 L393 60"/>
+        <path d="M167 110 L60 230 L179 300 L274 200"/>
+        <path d="M179 300 L334 410"/>
+        <path d="M60 230 L95 420 L179 300"/>
+        <path d="M95 420 L227 490 L334 410"/>
+        <path d="M227 490 L393 520"/>
+        <path d="M95 420 L72 580 L227 490"/>
+        <path d="M525 470 L525 560" stroke-dasharray="4 5"/>
+        <path d="M274 620 L274 545 L227 490" stroke-dasharray="4 5"/>
+        <path d="M477 360 L477 590" stroke-dasharray="4 5"/>
+
+        <!-- towards the left network, same heights as its outgoing edges so they line up behind the column -->
+        <path d="M60 230 L0 230"/>
+        <path d="M95 420 L0 450"/>
+        <path d="M72 580 L0 620"/>
+    </g>
+
+    <!-- network: nodes -->
+    <g fill="#F5F7FA" stroke="#A3B1C2" stroke-width="2">
+        <circle cx="572" cy="60" r="5"/>
+        <circle cx="167" cy="110" r="6"/>
+        <circle cx="548" cy="160" r="6"/>
+        <circle cx="417" cy="230" r="7"/>
+        <circle cx="274" cy="200" r="5"/>
+        <circle cx="60" cy="230" r="5"/>
+        <circle cx="572" cy="300" r="5"/>
+        <circle cx="334" cy="410" r="5"/>
+        <circle cx="525" cy="470" r="6"/>
+        <circle cx="393" cy="520" r="6"/>
+        <circle cx="72" cy="580" r="5"/>
+    </g>
+    <g fill="#C25964" opacity="0.95">
+        <circle cx="393" cy="60" r="6"/>
+        <circle cx="179" cy="300" r="7"/>
+        <circle cx="477" cy="360" r="7"/>
+        <circle cx="95" cy="420" r="6"/>
+        <circle cx="227" cy="490" r="5"/>
+    </g>
+
+    <!-- house in the back, partly hidden by the tall block, lighter so it reads as further away -->
+    <path d="M410 670 L475 600 L540 670 V860 H410 Z" fill="#DDE3EA"/>
+    <path d="M405 673 L475 597 L545 673" stroke="#C3CCD8" stroke-width="5" stroke-linejoin="round"/>
+    <g fill="#EEF2F6">
+        <rect x="428" y="690" width="20" height="28"/>
+        <rect x="462" y="690" width="20" height="28"/>
+        <rect x="428" y="745" width="20" height="28"/>
+        <rect x="462" y="745" width="20" height="28"/>
+        <rect x="428" y="800" width="20" height="28"/>
+        <rect x="462" y="800" width="20" height="28"/>
+    </g>
+
+    <!-- tall block -->
+    <g transform="translate(100, 0)">
+        <rect x="390" y="560" width="130" height="300" fill="#C9D2DD"/>
+        <g fill="#E4E9F0">
+            <rect x="410" y="590" width="22" height="30"/>
+            <rect x="450" y="590" width="22" height="30"/>
+            <rect x="490" y="590" width="22" height="30"/>
+            <rect x="410" y="650" width="22" height="30"/>
+            <rect x="450" y="650" width="22" height="30"/>
+            <rect x="490" y="650" width="22" height="30"/>
+            <rect x="410" y="710" width="22" height="30"/>
+            <rect x="450" y="710" width="22" height="30"/>
+            <rect x="490" y="710" width="22" height="30"/>
+            <rect x="410" y="770" width="22" height="30"/>
+            <rect x="450" y="770" width="22" height="30"/>
+            <rect x="490" y="770" width="22" height="30"/>
+        </g>
+    </g>
+
+    <!-- gabled house -->
+    <g transform="translate(44, 0)">
+        <path d="M170 700 L230 630 L290 700 V860 H170 Z" fill="#D5DCE5"/>
+        <path d="M165 703 L230 627 L295 703" stroke="#B3BECB" stroke-width="5" stroke-linejoin="round"/>
+        <g fill="#EEF2F6">
+            <rect x="190" y="725" width="20" height="28"/>
+            <rect x="250" y="725" width="20" height="28"/>
+            <rect x="190" y="785" width="20" height="28"/>
+            <rect x="250" y="785" width="20" height="28"/>
+        </g>
+    </g>
+
+    <!-- tree -->
+    <g transform="translate(21, 0)">
+        <path d="M110 860 V790" stroke="#8C98A8" stroke-width="4" stroke-linecap="round"/>
+        <path d="M110 805 L95 788 M110 815 L126 796" stroke="#8C98A8" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="110" cy="772" rx="34" ry="38" fill="#F5F7FA" stroke="#A3B1C2" stroke-width="2.5"/>
+    </g>
+
+    <!-- ground -->
+    <rect x="0" y="850" width="620" height="50" fill="#DCE7D7"/>
+
+    <!-- meter, belongs to the house -->
+    <g transform="translate(-65, -7)">
+        <path d="M340 860 V876 Q340 884 332 884 H318" stroke="#8C98A8" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="304" cy="884" r="13" fill="#F5F7FA" stroke="#6B7685" stroke-width="2.5"/>
+        <path d="M304 884 V876 M304 884 L310 887" stroke="#6B7685" stroke-width="2" stroke-linecap="round"/>
+    </g>
+</svg>

@@ -1,34 +1,18 @@
 from enum import Enum
-from typing import NewType, Optional, TypedDict
+from typing import Optional, TypedDict
 
-# Python 3.12+ doesn't need TypeAlias, and we can define types with the 'type' keyword or the NewType() function
-
-NodeId_int = NewType("NodeId_int", int)
-EdgeId_int = NewType("EdgeId_int", int)
-
-# TODO: unify Coords so we have a "global" general type
-type Coord = tuple[float, float]
-
-type CoordToNodeMap = dict[Coord, NodeId_int]
-type NodeToCoordMap = dict[NodeId_int, Coord]
-type NodePairIds = tuple[NodeId_int, NodeId_int]
-type NodePairToEdgeMapType = dict[NodePairIds, EdgeId_int]
-type NodeAdjacencyMap = dict[NodeId_int, set[NodeId_int]]
+from app.data_models.base_data_types import BaseNode, BaseEdge, NodeId_int
 
 
-class GridNode(TypedDict):
+class GridNode(BaseNode):
     sub_net_id: int
-    node_id: NodeId_int
     name: str
     type: str
-    coord: Coord
 
 
-class GridEdge(TypedDict):
+class GridEdge(BaseEdge):
     sub_net_id: int
-    edge_id: EdgeId_int
     cable_type: int
-    node_ids: NodePairIds
     occurrence: int
     length: float
 
@@ -43,7 +27,7 @@ class PathSegment(TypedDict):
     sub_net_id: int
     part_id: int
     cable_type: int
-    node_id_list: list[int]
+    node_id_list: list[NodeId_int]
     kind: PathSegmentKind
     start_is_landmark: bool
     end_is_landmark: bool
@@ -64,11 +48,3 @@ class CableType(TypedDict):
 
 
 type CableTypeLookup = dict[int, CableType]
-
-PlotId_str = NewType("PlotId_str", str)
-BuildingId_str = NewType("BuildingId_str", str)
-
-type NodeToPlotMapType = dict[NodeId_int, PlotId_str]
-type NodeToBuildingsMapType = dict[NodeId_int, list[BuildingId_str]]
-type PlotToNodeMapType = dict[PlotId_str, list[NodeId_int]]
-type PlotToBuildingsMapType = dict[PlotId_str, list[BuildingId_str]]

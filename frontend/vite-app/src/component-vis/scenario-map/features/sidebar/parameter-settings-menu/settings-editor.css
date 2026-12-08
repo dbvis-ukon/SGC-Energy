@@ -1,0 +1,36 @@
+/* same look as the accuracy notice on the landing page (.lp-notice) */
+.settings-locked-notice {
+    background: rgba(194, 89, 100, 0.05);
+    border: 1px solid rgba(194, 89, 100, 0.2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #4B5563;
+}
+
+/* Read-only params (scenario lock): users on main only ever see this version, so nothing should look greyed out.
+   Numbers use readOnly (selectable as is); the DN selects and the switch have no readOnly, so they stay disabled
+   and get their normal look back here. Values keep the text cursor like the units, so they can be copied. */
+.network-params-readonly .ant-input-number-input {
+    cursor: text;
+}
+
+.network-params-readonly .ant-select-disabled,
+.network-params-readonly .ant-select-disabled .ant-select-selector {
+    background-color: #fff !important;
+}
+
+.network-params-readonly .ant-select-disabled,
+.network-params-readonly .ant-select-disabled * {
+    color: rgba(0, 0, 0, 0.88) !important;
+    cursor: text !important;
+    user-select: text !important;
+}
+
+.network-params-readonly .ant-switch-disabled,
+.network-params-readonly .ant-switch-disabled * {
+    opacity: 1 !important;
+    cursor: default !important;
+}

@@ -1,13 +1,16 @@
 import React from 'react';
-import {Layout} from 'antd';
-import {useTranslationContext} from "../../translation-handler-context/translation-context.tsx";
+import {Layout, Switch, Tooltip} from 'antd';
+
 import {LocaleSwitcher} from "./LocaleSwitcher.tsx";
+import {useFeatureFlags} from "../../global-data-handler/FeatureFlagContext.tsx";
+import {useTranslationContext} from "../../translation-handler/translation-context.tsx";
 
 const {Header} = Layout;
 
 const HeaderMenu: React.FC = () => {
 
-    const { t, tl} = useTranslationContext()
+    const {t, tl} = useTranslationContext()
+    const {isDevBuild, devPreviewLock, setDevPreviewLock, serverScenarioLock} = useFeatureFlags()
 
     return (
         <Header style={{
@@ -16,7 +19,7 @@ const HeaderMenu: React.FC = () => {
             backgroundColor: '#C25964',
             color: 'white',
             padding: 0,
-            height: "64px" // default
+            height: "48px"
         }}>
 
             <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
@@ -31,44 +34,27 @@ const HeaderMenu: React.FC = () => {
                       lineHeight: 1.3,
                   }}
               >
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: 'inherit', textDecoration: 'none', fontWeight: 'bold' }}
-                >
-                    {t(tl.header.title)}
-                </a>
-                <a
-                   target="_blank"
-                   rel="noopener noreferrer"
-                   style={{ color: 'inherit', textDecoration: 'none', fontWeight: 'normal' }}
-                >
-                    {t(tl.header.subtitle)}
-                </a>
+                <span style={{fontWeight: 'bold'}}>{t(tl.header.title)}</span>
+                <span>{t(tl.header.subtitle)}</span>
               </span>
             </div>
 
-            {/* Debug */}
-            {/*<Button*/}
-            {/*    className="btn btn-outline-secondary button-style me-3"*/}
-            {/*    onClick={handleAddTab}*/}
-            {/*    style={{marginLeft: '30px', visibility: "hidden"}}*/}
-            {/*>*/}
-            {/*    <i className="bi bi-plus-circle"></i>*/}
-            {/*    Add Debug Component*/}
-            {/*</Button>*/}
+            {/* Dev only: preview the locked main UI locally, not part of the built image */}
+            {isDevBuild && (
+                <div style={{marginLeft: 'auto', marginRight: 12, display: 'flex', alignItems: 'center', gap: 6}}>
+                    <Tooltip title={`opt scenario_lock: ${serverScenarioLock ?? "unknown"}`}>
+                        <span style={{fontSize: 12}}>DEV: preview main lock</span>
+                    </Tooltip>
+                    <Switch size="small" checked={devPreviewLock} onChange={setDevPreviewLock}/>
+                </div>
+            )}
 
-            {/* Logo banner — pushed to the far right */}
+            {/* Locale Switcher — pushed to the far right */}
             <div style={{
-                marginLeft: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                backgroundColor: 'white',
-                height: '64px',
-                padding: '8px 16px',
+                marginLeft: isDevBuild ? 0 : 'auto',
+                backgroundColor: 'white'
             }}>
-                <LocaleSwitcher />
+                <LocaleSwitcher/>
             </div>
         </Header>
     );

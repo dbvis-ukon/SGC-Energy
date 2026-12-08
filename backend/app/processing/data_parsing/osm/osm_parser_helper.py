@@ -5,15 +5,16 @@ import geopandas as gpd
 from rtree import index as rindex
 from shapely import Point
 
-from app.processing.data_parsing.geo_projections_config import LOCALIZED_CRS, WGS84_CRS
+from app.data_models.base_data_types import NodeId_int, EdgeId_int
+from app.processing.data_parsing.boundary.boundary_types import BoundaryData
 from app.processing.data_parsing.grid.grid_geometry_categorization_helper import round_geometry, get_node_pair
-from app.processing.data_parsing.grid.grid_types.graph_types import EdgeId_int, NodeId_int
 from app.processing.data_parsing.osm.osm_graph_types import OSMNode, OSMEdge
+from app.processing.geo_helper import WGS84_CRS, LOCALIZED_CRS
 
 
 def extract_point_coords(
         root: XmlElemTree.Element,
-        local_boundary: gpd.GeoDataFrame,
+        local_boundary: BoundaryData,
         radius=0.5
 ) -> tuple[dict[int, OSMNode], dict[int, int]]:
     point_data = [
@@ -30,7 +31,7 @@ def extract_point_coords(
     node_coord_gdf = gpd.GeoDataFrame(point_data, crs=WGS84_CRS)  # because we only have the lat lon at first
     node_coord_gdf = node_coord_gdf.to_crs(LOCALIZED_CRS)  # UTM in meters
     node_coord_gdf = node_coord_gdf[
-        node_coord_gdf.intersects(local_boundary.union_all())]  # filter to local coords only
+        node_coord_gdf.intersects(local_boundary["geometry"])]  # filter to local coords only
     round_geometry(node_coord_gdf)
 
     # Dynamic R-tree index for representative points
@@ -122,6 +123,7 @@ def extract_streets(
                         edge_id=EdgeId_int(segment_id),
                         node_ids=curr_node_pair,
                         type=highway_value_type,
+                        name=tags.get("name"),
                     )
 
                     street_segments.append(new_osm_edge)
@@ -206,6 +208,7 @@ def validate_streets(
             edge_id=EdgeId_int(i),
             node_ids=(old_to_new_node[e["node_ids"][0]], old_to_new_node[e["node_ids"][1]]),
             type=e["type"],
+            name=e["name"],
         )
         for i, e in enumerate(largest_edges)
     ]
